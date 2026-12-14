@@ -1,18 +1,18 @@
 [   0.0s] lecture des limites administratives…
-[  29.2s]   wbr : relation 78748 « Brabant wallon », admin_level=6
-[  29.2s]   bru : relation 54094 « Région de Bruxelles-Capitale - Brussels Hoofdstedelijk Gewest », admin_level=4
-[  29.2s]   vbr : relation 58004 « Vlaams-Brabant », admin_level=6
-[  29.2s] régions trouvées : ['bru', 'vbr', 'wbr']
-[  29.4s]   surface wbr : 1,090.5 km² (attendu ≈ 1097 km²)
-[  29.4s]   surface bru : 162.0 km² (attendu ≈ 162 km²)
-[  29.4s]   surface vbr : 2,114.8 km² (attendu ≈ 2118 km²)
-[  29.4s] lecture des routes et des lieux…
-[  55.3s] 155565 routes carrossables lues dans le fichier, 3439 lieux, 53584 barrières infranchissables, 7730 interdictions de tourner pour voitures
-[  56.1s] 115353 routes dans la zone
-[  67.2s] 122420 sommets, 150172 arêtes avant nettoyage ; barrières sur les routes gardées, par classe : {4: 6, 5: 322, 6: 1012, 7: 230, 9: 1}
-[  67.2s] interdictions de tourner : 1252 retenues sur 7730 ; écartées : {'hors zone': 6205, 'membre from/to manquant': 221, 'only_ avec plusieurs from/to': 3, 'plusieurs from et plusieurs to': 1, 'sans objet (sens unique)': 15, 'via invalide': 31, 'via pas au bout du chemin': 2} ; non applicables aux voitures : {'conditionnelle (horaire)': 25, 'exception pour les voitures': 1, 'pas pour les voitures': 12}
-[  67.3s]   passe 1 : 1374 motifs interdits, 42 états intermédiaires, 2044 sens de circulation hors de la composante principale
-[  67.3s]   passe 2 : 1338 motifs interdits, 33 états intermédiaires, 0 sens de circulation hors de la composante principale
-[  67.5s] composante principale : 120717 sommets, 148732 arêtes, 1338 motifs interdits (256444 sens de circulation)
-[  69.3s] écrit graph.json : 120717 sommets, 148732 arêtes, 854413 points de tracé, vmax 110.4 km/h
-[  69.3s] interdits écrits : 1338 motifs (32 sur plusieurs tronçons), 1571 barrières infranchissables sur les routes, simplify 0 m
+[  28.4s]   wbr : relation 78748 « Brabant wallon », admin_level=6
+[  28.4s]   bru : relation 54094 « Région de Bruxelles-Capitale - Brussels Hoofdstedelijk Gewest », admin_level=4
+[  28.4s]   vbr : relation 58004 « Vlaams-Brabant », admin_level=6
+[  28.4s] régions trouvées : ['bru', 'vbr', 'wbr']
+[  28.7s]   surface wbr : 1,090.5 km² (attendu ≈ 1097 km²)
+[  28.7s]   surface bru : 162.0 km² (attendu ≈ 162 km²)
+[  28.7s]   surface vbr : 2,114.8 km² (attendu ≈ 2118 km²)
+[  28.7s] lecture des routes et des lieux…
+[  53.8s] 155565 routes carrossables lues dans le fichier, 3439 lieux, 53584 barrières infranchissables, 7730 interdictions de tourner pour voitures
+[  54.6s] 115353 routes dans la zone
+[  65.6s] 122420 sommets, 150172 arêtes avant nettoyage ; barrières sur les routes gardées, par classe : {4: 6, 5: 322, 6: 1012, 7: 230, 9: 1}
+[  65.7s] interdictions de tourner : 1252 retenues sur 7730 ; écartées : {'hors zone': 6205, 'membre from/to manquant': 221, 'only_ avec plusieurs from/to': 3, 'plusieurs from et plusieurs to': 1, 'sans objet (sens unique)': 15, 'via invalide': 31, 'via pas au bout du chemin': 2} ; non applicables aux voitures : {'conditionnelle (horaire)': 25, 'exception pour les voitures': 1, 'pas pour les voitures': 12}
+[  65.7s]   passe 1 : 1374 motifs interdits, 42 états intermédiaires, 2044 sens de circulation hors de la composante principale
+[  65.7s]   passe 2 : 1338 motifs interdits, 33 états intermédiaires, 0 sens de circulation hors de la composante principale
+[  65.9s] composante principale : 120717 sommets, 148732 arêtes, 1338 motifs interdits (256444 sens de circulation)
+[  67.8s] écrit graph.json : 120717 sommets, 148732 arêtes, 854413 points de tracé, vmax 110.4 km/h
+[  67.8s] interdits écrits : 1338 motifs (32 sur plusieurs tronçons), 1571 barrières infranchissables sur les routes, simplify 0 m

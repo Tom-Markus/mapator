@@ -1,4 +1,4 @@
-# Rapport de construction — 2026-12-14 14:22
+# Rapport de construction — 2026-12-14 16:00
 
 Source : `belgium.osm.pbf`
 
@@ -26,5 +26,6 @@ Source : `belgium.osm.pbf`
 | OK | écarts contre scipy = 0 | 0 sur 1000 |
 | OK | carte des temps = temps des trajets calculés | 662 points : écarts 0 ; 138 points au-delà de 30 min : erreurs 0 |
 | OK | itinéraire alternatif : aucun interdit, jamais meilleur que le meilleur | 188 proposés sur 200 trajets ; violations 0, enchaînements 0, plus rapides 0, reconstitution 0, ruptures 0 |
+| OK | sans autoroute : exact, aucune autoroute, aucun interdit | 300 trajets (0 sans trajet possible) : écarts 0, autoroute 0, meilleurs 0, reconstitution 0, enchaînements 0, violations 0, alternatifs 0 ; carte des temps 293 points, écarts 0 |
 
-Performance moyenne : A* 73144 tronçons, 17.1 ms | Dijkstra 141210 tronçons, 31.2 ms | accrochage 0.02 ms
+Performance moyenne : A* 73144 tronçons, 17.4 ms | Dijkstra 141210 tronçons, 31.5 ms | accrochage 0.02 ms
