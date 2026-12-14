@@ -1,16 +1,29 @@
-# Plan B si l'environnement Claude Code ne peut pas joindre Geofabrik.
-# Pour l'activer : copier ce fichier dans .github/workflows/build-graph.yml et le pousser,
-# puis onglet Actions du repo -> « Construire graph.json » -> Run workflow.
-# Les machines de GitHub téléchargent l'extrait, lancent pipeline.sh, et poussent graph.json + RAPPORT.md.
+# Plan B : construit graph.json sur les machines de GitHub (qui peuvent joindre Geofabrik).
+# Se lance tout seul quand on pousse un changement de la chaîne de construction,
+# ou à la main : onglet Actions du repo -> « Construire graph.json » -> Run workflow.
+# Les résultats (graph.json, RAPPORT.md, journaux/) sont poussés sur la branche même en cas d'échec,
+# pour pouvoir les analyser ; le job reste en échec si un critère de RAPPORT.md n'est pas rempli.
 name: Construire graph.json
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - build_graph.py
+      - pipeline.sh
+      - verifier.py
+      - test_core.js
+      - check_ref.py
+      - index.html
+      - .github/workflows/build-graph.yml
 permissions:
   contents: write
+concurrency:
+  group: build-graph-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,22 +35,26 @@ jobs:
       - name: Dépendances
         run: pip install osmium shapely numpy scipy
       - name: Pipeline complet (téléchargement, construction, tests, rapport)
-        run: bash pipeline.sh
-      - name: Pousser graph.json et RAPPORT.md
+        id: pipeline
+        run: |
+          set +e
+          mkdir -p journaux
+          bash pipeline.sh 2>&1 | tee journaux/pipeline.txt
+          code=${PIPESTATUS[0]}
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "code de sortie : $code" >> journaux/pipeline.txt
+          for f in build.log test_core.log check_ref.log; do [ -f "$f" ] && cp "$f" "journaux/${f%.log}.txt"; done
+          exit 0
+      - name: Pousser les résultats (même en cas d'échec, pour analyse)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add graph.json RAPPORT.md
-          git commit -m "graph.json construit par GitHub Actions" || echo "rien de nouveau"
-          git push
-      - name: Garder les journaux (même en cas d'échec)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: journaux
-          path: |
-            build.log
-            test_core.log
-            check_ref.log
-            RAPPORT.md
-          if-no-files-found: ignore
+          git add -f journaux
+          [ -f RAPPORT.md ] && git add RAPPORT.md
+          # graph.json seulement s'il existe et reste sous la limite de GitHub (100 Mo)
+          if [ -f graph.json ] && [ "$(stat -c %s graph.json)" -lt 95000000 ]; then git add graph.json; fi
+          if [ "${{ steps.pipeline.outputs.code }}" = "0" ]; then msg="graph.json construit par GitHub Actions (tous les critères OK)"; else msg="Résultats de GitHub Actions : ÉCHEC (code ${{ steps.pipeline.outputs.code }}), voir RAPPORT.md"; fi
+          git commit -m "$msg" || echo "rien de nouveau"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
+      - name: Statut final
+        run: exit ${{ steps.pipeline.outputs.code }}
