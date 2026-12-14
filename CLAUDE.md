@@ -26,6 +26,12 @@ Une page (`index.html` + `graph.json` dans le même dossier) où l'on place n'im
 - Tests sur fichier synthétique (3 limites, Bruxelles en enclave, objet parasite) : 0 écart sur 400 trajets × 2 critères, 0 écart contre scipy, page OK en clair et en sombre, ordinateur et mobile.
 - Jamais testé sur la vraie Belgique : le réseau de la session claude.ai bloquait Geofabrik.
 
+## Fait (session Claude Code du 14 décembre 2026)
+
+- Geofabrik restait bloqué par le proxy de la session (même après ajout du domaine) : `graph.json` a été construit par le plan B. Le workflow est actif dans `.github/workflows/build-graph.yml` (copie dans `ci/`) : il se lance au push de `build_graph.py`, `pipeline.sh`, `verifier.py`, `test_core.js`, `check_ref.py`, `index.html` ou du workflow, et repousse `graph.json`, `RAPPORT.md` et `journaux/` même en cas d'échec (le proxy de la session ne laisse lire ni les journaux ni l'API Actions ; l'état se lit avec `gh api repos/Tom-Markus/mapator/commits/<sha>/check-runs`).
+- Résultat réel : tous les critères OK dès `--simplify 2` (9,4 Mio, 119 791 sommets, 148 479 arêtes). Relations retenues : 54094 Région de Bruxelles-Capitale (162,0 km²), 58004 Vlaams-Brabant (2 114,8 km²), 78748 Brabant wallon (1 090,5 km²). Aucun changement de code ni d'encodage n'a été nécessaire.
+- Revérifié dans la session : `test_core.js` (300 paires × 2 critères, 0 écart) et `check_ref.py` (0 écart sur 600) ; page rendue dans Chromium (trajet par défaut Bruxelles → Louvain-la-Neuve : 32 min, 32 km).
+
 ## Étapes
 
 1. Crée `.gitignore` : `*.osm.pbf`, `*.osm`, `*.part`, `pairs*.json`, `*.log`, `__pycache__/`. Le .pbf (≈ 670 Mo) ne doit jamais être commité (GitHub refuse au-delà de 100 Mo).

@@ -34,7 +34,7 @@ Corrections par rapport à la v1 :
 
 - Monaco (v1, avec `--bbox`) : 0 écart sur 400 trajets.
 - Fichier synthétique (v2, sans `--bbox`, donc avec détection des 3 limites, enclave de Bruxelles et objet parasite) : 0 écart A*/Dijkstra et 0 écart contre scipy sur 400 trajets × 2 critères, tracé continu ; page affichée et trajet calculé dans Chromium, en clair et en sombre, sur ordinateur et sur téléphone.
-- Pas encore testé sur la vraie Belgique : le téléchargement a été refusé par le proxy réseau de la session.
+- Vraie Belgique (14 décembre 2026, construit par GitHub Actions) : 3 limites correctes (surfaces à moins de 0,7 % de l'attendu), 119 791 sommets, 148 479 arêtes, `graph.json` de 9,4 Mio avec `--simplify 2` ; 0 écart A*/Dijkstra sur 300 trajets × 2 critères, 0 écart contre scipy sur 600. Détails dans `RAPPORT.md` et `journaux/`.
 
 ```
 python3 make_synth.py synth.osm.pbf
