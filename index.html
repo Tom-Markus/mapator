@@ -483,7 +483,8 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setPal);
 async function load() {
   const res = await fetch('graph.json');
   if (!res.ok) throw new Error('graph.json introuvable (' + res.status + ')');
-  const total = +res.headers.get('Content-Length') || 0;
+  // fichier compressé pendant le transfert (GitHub Pages) : Content-Length donne la taille compressée, inutilisable ici
+  const total = res.headers.get('Content-Encoding') ? 0 : +res.headers.get('Content-Length') || 0;
   const reader = res.body.getReader(), chunks = [];
   let got = 0;
   for (;;) {
@@ -491,7 +492,7 @@ async function load() {
     if (done) break;
     chunks.push(value); got += value.length;
     $('lsz').textContent = (got / 1e6).toLocaleString('fr-BE', { maximumFractionDigits: 1 }) + ' Mo reçus';
-    $('lbar').style.width = total ? Math.min(100, got / total * 100) + '%' : Math.min(95, got / 2e5) + '%';
+    $('lbar').style.width = total ? Math.min(100, got / total * 100) + '%' : Math.min(95, got / 2e5) + '%';   // sans taille : 1 % par 200 ko
   }
   $('lt').textContent = 'Construction du graphe…';
   await new Promise(r => setTimeout(r, 30));
