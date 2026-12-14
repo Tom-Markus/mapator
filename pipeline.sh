@@ -14,7 +14,7 @@ python3 -c "import osmium, shapely, numpy, scipy" 2>/dev/null || \
 
 if [ ! -s "$SRC" ]; then
   echo "Téléchargement de $SRC depuis Geofabrik (environ 670 Mo)…"
-  if ! curl -fL --retry 3 --retry-delay 5 -o "$SRC.part" https://download.geofabrik.de/europe/belgium-latest.osm.pbf; then
+  if ! curl -fL --retry 6 --retry-delay 30 --retry-all-errors -o "$SRC.part" https://download.geofabrik.de/europe/belgium-latest.osm.pbf; then
     rm -f "$SRC.part"
     echo "ÉCHEC : Geofabrik injoignable. Voir CLAUDE.md, section « Si Geofabrik est bloqué »." >&2
     exit 2
