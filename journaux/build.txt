@@ -1,0 +1,14 @@
+[   0.0s] lecture des limites administratives…
+[  36.7s]   wbr : relation 78748 « Brabant wallon », admin_level=6
+[  36.7s]   bru : relation 54094 « Région de Bruxelles-Capitale - Brussels Hoofdstedelijk Gewest », admin_level=4
+[  36.7s]   vbr : relation 58004 « Vlaams-Brabant », admin_level=6
+[  36.7s] régions trouvées : ['bru', 'vbr', 'wbr']
+[  36.9s]   surface wbr : 1,090.5 km² (attendu ≈ 1097 km²)
+[  36.9s]   surface bru : 162.0 km² (attendu ≈ 162 km²)
+[  36.9s]   surface vbr : 2,114.8 km² (attendu ≈ 2118 km²)
+[  36.9s] lecture des routes et des lieux…
+[  71.5s] 155565 routes carrossables lues dans le fichier, 3439 lieux
+[  72.7s] 115353 routes dans la zone
+[  90.5s] 120898 sommets, 149487 arêtes avant nettoyage
+[  90.7s] composante principale : 119791 sommets, 148479 arêtes (780 composantes au départ)
+[  93.4s] écrit graph.json : 119791 sommets, 148479 arêtes, 449296 points de tracé, vmax 110.4 km/h

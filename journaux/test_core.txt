@@ -1,0 +1,3 @@
+graphe : 119791 sommets, 148479 arêtes, 449296 points, vmax 110.5 km/h, chargé en 291 ms
+300 paires × 2 critères : écarts A*/Dijkstra = 0, sans trajet = 0, erreurs de reconstitution = 0, ruptures de tracé = 0
+moyenne (temps) : A* 35350 carrefours, 9.4 ms | Dijkstra 67136 carrefours, 17.1 ms | accrochage 0.01 ms
