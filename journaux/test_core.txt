@@ -1,5 +1,7 @@
-graphe : 120717 sommets, 148732 arêtes, 854413 points, vmax 110.5 km/h, 1338 motifs interdits, 33 états intermédiaires, chargé en 295 ms
+graphe : 120717 sommets, 148732 arêtes, 854413 points, vmax 110.5 km/h, 1338 motifs interdits, 33 états intermédiaires, chargé en 278 ms
 300 paires × 2 critères : écarts A*/Dijkstra = 0, sans trajet = 0, erreurs de reconstitution = 0, ruptures de tracé = 0
-moyenne (temps) : A* 73144 tronçons, 19.7 ms | Dijkstra 141210 tronçons, 36.4 ms | accrochage 0.02 ms
+moyenne (temps) : A* 73144 tronçons, 17.1 ms | Dijkstra 141210 tronçons, 31.2 ms | accrochage 0.02 ms
 200 paires ciblées sur des interdits × 2 critères : écarts A*/Dijkstra = 0, sans trajet = 0, erreurs de reconstitution = 0, ruptures de tracé = 0
 interdits : 1338 motifs, violations = 0, enchaînements invalides = 0
+carte des temps : 662 points à moins de 30 min, écarts avec route() = 0 ; 138 points au-delà, erreurs = 0 ; 13 ms par carte
+itinéraire alternatif : 188 trouvés sur 200, violations = 0, enchaînements invalides = 0, plus rapides que le meilleur = 0, erreurs de reconstitution = 0, ruptures de tracé = 0

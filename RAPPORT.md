@@ -1,4 +1,4 @@
-# Rapport de construction — 2026-12-14 12:36
+# Rapport de construction — 2026-12-14 14:22
 
 Source : `belgium.osm.pbf`
 
@@ -11,7 +11,7 @@ Source : `belgium.osm.pbf`
 | OK | surface vbr à ±5 % | 2,114.8 km² (attendu ≈ 2118) — relation 58004 « Vlaams-Brabant », admin_level=6 |
 | OK | surface wbr à ±5 % | 1,090.5 km² (attendu ≈ 1097) — relation 78748 « Brabant wallon », admin_level=6 |
 | OK | graph.json construit | 120717 sommets, 148732 arêtes, 854413 points, vmax 110.4 km/h |
-| OK | taille ≤ 20.0 Mio | 12.3 Mio (simplify 0 m : tracé exact) |
+| OK | taille ≤ 20.0 Mio | 12.4 Mio (simplify 0 m : tracé exact) |
 | OK | interdictions de tourner prises en compte | 1338 motifs interdits dont 32 sur plusieurs tronçons ; 1252 relations retenues sur 7730 |
 | info | barrières infranchissables (potelets, barrières fermées…) | 1571 sur les routes gardées |
 | OK | au moins 300 trajets | 300 |
@@ -24,5 +24,7 @@ Source : `belgium.osm.pbf`
 | OK | motifs interdits cohérents (contrôle scipy) | 0 |
 | OK | test du quartier fait main (sens des interdits, barrières) | tout est bon |
 | OK | écarts contre scipy = 0 | 0 sur 1000 |
+| OK | carte des temps = temps des trajets calculés | 662 points : écarts 0 ; 138 points au-delà de 30 min : erreurs 0 |
+| OK | itinéraire alternatif : aucun interdit, jamais meilleur que le meilleur | 188 proposés sur 200 trajets ; violations 0, enchaînements 0, plus rapides 0, reconstitution 0, ruptures 0 |
 
-Performance moyenne : A* 73144 tronçons, 19.7 ms | Dijkstra 141210 tronçons, 36.4 ms | accrochage 0.02 ms
+Performance moyenne : A* 73144 tronçons, 17.1 ms | Dijkstra 141210 tronçons, 31.2 ms | accrochage 0.02 ms
