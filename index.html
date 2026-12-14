@@ -25,17 +25,17 @@ button,input{font:inherit;color:inherit}
 .panel{overflow-y:auto;padding:22px 20px 28px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:20px}
 .panel>*{flex-shrink:0}
 .mapw{position:relative;overflow:hidden;background:var(--card)}
-@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:62vh auto;height:auto;min-height:0}.mapw{order:-1}.panel{border-right:0;overflow:visible}}
 header h1{font-size:clamp(28px,4vw,34px)}
 header p{margin:8px 0 0;color:var(--mute);font-size:15px}
 </style>
 <div class="app">
-<aside class="panel">
+<aside class="panel" id="panel" data-sheet="peek">
+<button class="grab" id="grab" aria-label="Agrandir ou réduire le panneau" aria-expanded="false"><i></i></button>
 <header>
 <h1>Itinéraire le plus rapide</h1>
 <p>Bruxelles, Brabant wallon et Vlaams-Brabant. Touche la carte ou tape une commune pour placer le départ et l'arrivée.</p>
 </header>
-<div class="seg" role="group" aria-label="Mode"><button id="mr" aria-pressed="true">Itinéraire</button><button id="mi" aria-pressed="false">Carte des temps</button></div>
+<div class="seg modeseg" role="group" aria-label="Mode"><button id="mr" aria-pressed="true">Itinéraire</button><button id="mi" aria-pressed="false">Carte des temps</button></div>
 
 <style>
 .pts{display:grid;gap:10px}
@@ -76,11 +76,13 @@ header p{margin:8px 0 0;color:var(--mute);font-size:15px}
 .leg .km{color:var(--mute);font-variant-numeric:tabular-nums;text-align:right}
 </style>
 <section class="res" id="res" aria-live="polite">
-<div class="big" id="rbig">…</div>
-<div class="sub" id="rsub">Chargement du réseau routier.</div>
+<div class="big pk" id="rbig">…</div>
+<div class="sub pk" id="rsub">Chargement du réseau routier.</div>
+<div class="mhint pk" id="rhint"></div>
+<div class="legbar pk" id="rleg" hidden></div>
 <div class="stats" id="rstats"></div>
 <div class="bars" id="rbars"></div>
-<div class="alt" id="ralt" hidden><span id="raltt"></span><button class="btn" id="raltb">Prendre celui-ci</button></div>
+<div class="alt pk" id="ralt" hidden><span id="raltt"></span><button class="btn" id="raltb">Prendre celui-ci</button></div>
 <button class="btn replay" id="replay" hidden>▶ Revoir la recherche</button>
 </section>
 
@@ -102,6 +104,7 @@ header p{margin:8px 0 0;color:var(--mute);font-size:15px}
 <label class="chk"><input type="checkbox" id="race"> Course : A* contre Dijkstra en même temps</label>
 </div>
 <div id="opti" hidden><label class="lb" id="ll">Temps maximum depuis A</label><div class="seg seg3" role="group" aria-labelledby="ll"><button data-lim="12" aria-pressed="false">12 min</button><button data-lim="30" aria-pressed="true">30 min</button><button data-lim="60" aria-pressed="false">1 h</button></div></div>
+<label class="chk"><input type="checkbox" id="nomw"> Sans autoroute</label>
 <label class="chk"><input type="checkbox" id="an" checked> Animer la recherche à chaque trajet</label>
 <label class="chk" id="exl"><input type="checkbox" id="ex"> Laisser la zone explorée affichée</label>
 </section>
@@ -165,13 +168,51 @@ footer a{color:inherit}
 </style>
 <main class="mapw" id="mapw">
 <canvas id="cv" data-anim="done" tabindex="0" aria-label="Carte routière : touche pour placer un point, glisse pour déplacer, pince ou molette pour zoomer"></canvas>
-<div class="ctl"><button id="zi" aria-label="Zoomer">+</button><button id="zo" aria-label="Dézoomer">−</button><button id="zf" class="sm" aria-label="Ajuster la vue">Vue</button></div>
+<div class="ctl"><button id="loc" aria-label="Partir de ma position" title="Partir de ma position"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button id="zi" aria-label="Zoomer">+</button><button id="zo" aria-label="Dézoomer">−</button><button id="zf" class="sm" aria-label="Ajuster la vue">Vue</button></div>
 <div class="hud" id="hud" hidden aria-live="off"></div>
 <div class="tip" id="tip" hidden></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="load" id="load"><div><p id="lt">Chargement du réseau routier…</p><i><b id="lbar"></b></i><small id="lsz">0 Mo</small></div></div>
 </main>
 </div>
+<style>
+.grab{display:none}
+.mhint,.legbar{display:none}
+.ctl button{display:grid;place-items:center}
+#loc.busy svg{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+/* ----- téléphone : carte plein écran, panneau en tiroir qui se replie sur le résumé ----- */
+@media(max-width:860px){
+  html,body{height:100%;overflow:hidden}
+  .app{display:block;height:100dvh;min-height:0}
+  .mapw{position:fixed;inset:0}
+  .panel{position:fixed;left:0;right:0;bottom:0;z-index:5;max-height:86dvh;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border-right:0;
+    border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.22);padding:0 16px calc(22px + env(safe-area-inset-bottom));gap:16px;transition:max-height .3s cubic-bezier(.2,.8,.2,1)}
+  .panel[data-sheet=peek]{max-height:calc(var(--peek,150px) + env(safe-area-inset-bottom));overflow:hidden}
+  .panel>header{display:none}
+  .grab{display:flex;position:sticky;top:0;z-index:2;justify-content:center;align-items:center;height:30px;margin:0 -16px -10px;width:calc(100% + 32px);border:0;background:var(--bg);cursor:grab;touch-action:none}
+  .grab i{width:42px;height:5px;border-radius:3px;background:var(--mute);opacity:.45}
+  .modeseg{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;right:64px;z-index:6;box-shadow:0 3px 14px rgba(0,0,0,.2)}
+  .modeseg button{height:42px;font-size:14px}
+  .res{order:1;padding:0;border:0;background:none;border-radius:0;display:flex;flex-direction:column}
+  .pts{order:2}.opts{order:3}.steps{order:4}.panel>details{order:5}.panel>footer{order:6}
+  .big{font-size:38px}.sub{font-size:15px;margin-top:4px}
+  #rbig{order:0}#rsub{order:1}#rhint{order:2}#rleg{order:3}#ralt{order:4}#rstats{order:5}#rbars{order:6}#replay{order:7}
+  .mhint{display:block;font-size:13px;color:var(--mute);margin-top:4px}
+  .legbar:not([hidden]){display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-top:10px;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+  .legbar i{display:block;height:8px;border-radius:4px}
+  .legbar span{grid-row:2;white-space:nowrap}
+  .alt{margin-top:10px;padding-top:10px}
+  .panel[data-sheet=peek] .leg{display:none}
+  .pts .hint{display:none}
+  .ctl{top:calc(10px + env(safe-area-inset-top));right:10px}
+  #zi,#zo{display:none}
+  .ctl button{box-shadow:0 3px 14px rgba(0,0,0,.18)}
+  .hud{top:calc(62px + env(safe-area-inset-top));left:10px;right:10px;min-width:0;font-size:13px;padding:8px 10px;gap:4px}
+  .hud small{font-size:12px}
+  .toast{bottom:calc(var(--peek,150px) + 14px + env(safe-area-inset-bottom));max-width:calc(100% - 24px);text-align:center}
+}
+</style>
 
 <script>
 {
@@ -457,13 +498,23 @@ function route(G, A, B, crit, algo, costOver) {
   return { found: true, cost: best, time, len, pieces, arcs, settled, ms, explored: list.slice(0, settled) };
 }
 
+// Coûts par tronçon pour un critère ; avoid = true : autoroutes et leurs bretelles (classes 0 et 8) interdites
+// (coût infini : la recherche ne les emprunte jamais). Les autres coûts sont les vrais, inchangés : h reste admissible.
+function costs(G, crit, avoid) {
+  const base = crit === 'dist' ? G.elen : G.etime;
+  if (!avoid) return base;
+  const key = crit === 'dist' ? 'noMwDist' : 'noMwTime';
+  if (!G[key]) { const c = Float64Array.from(base); for (let e = 0; e < G.E; e++) if (G.ec[e] === 0 || G.ec[e] === 8) c[e] = Infinity; G[key] = c; }
+  return G[key];
+}
+
 // Carte des temps : Dijkstra depuis A sans arrivée, arrêté au-delà de « limit » secondes, mêmes règles que route().
 // entF[e] = heure (s) à laquelle on peut s'engager sur le tronçon e par u (sens u→v), entR[e] = par v (sens v→u).
 // Le temps pour atteindre le point situé à la fraction x du tronçon e est alors isoAt(G, I, e, x).
-function isochrone(G, A, limit) {
+function isochrone(G, A, limit, costOver) {
   const t0 = performance.now();
   ensureBuffers(G);
-  const { eu, ev, ef, off, adjE, dist, arcOf, excOff, excY, excT, E } = G, cost = G.etime;
+  const { eu, ev, ef, off, adjE, dist, arcOf, excOff, excY, excT, E } = G, cost = costOver || G.etime;
   const entF = new Float64Array(E).fill(Infinity), entR = new Float64Array(E).fill(Infinity);
   dist.fill(Infinity);
   let hK = G.hk, hN = G.hn, size = 0;
@@ -495,7 +546,7 @@ function isochrone(G, A, limit) {
     const a = arcOf[s], n = (a & 1) ? eu[a >> 1] : ev[a >> 1];
     for (let p = off[n]; p < off[n + 1]; p++) {
       const sg = adjE[p], e = sg >= 0 ? sg : ~sg, y = sg >= 0 ? 2 * e : 2 * e + 1, t = trans(s, y);
-      if (t < 0) continue;
+      if (t < 0 || !(cost[e] < Infinity)) continue;
       if (sg >= 0) { if (g < entF[e]) entF[e] = g; } else if (g < entR[e]) entR[e] = g;
       const nd = g + cost[e];
       if (nd < dist[t]) { dist[t] = nd; push(nd, t); }
@@ -518,9 +569,9 @@ function isoAt(G, I, e, x) {
 // Itinéraire alternatif : on rallonge le coût des tronçons du meilleur trajet (×1,4 puis ×2, ×4) et on relance A*.
 // Gardé seulement s'il partage au plus 70 % de sa longueur avec le meilleur et ne coûte pas plus de 35 % de plus.
 // Ses temps et longueurs sont les vrais (route() les recalcule sur etime/elen), il respecte les mêmes interdits.
-function alternative(G, A, B, crit, best) {
+function alternative(G, A, B, crit, best, costBase) {
   if (!best || !best.found) return null;
-  const base = crit === 'dist' ? G.elen : G.etime, on = new Uint8Array(G.E);
+  const base = costBase || (crit === 'dist' ? G.elen : G.etime), on = new Uint8Array(G.E);
   for (const [e] of best.pieces) on[e] = 1;
   const val = r => crit === 'dist' ? r.len : r.time, bv = val(best);
   for (const f of [1.4, 2, 4]) {
@@ -570,7 +621,7 @@ const fmtT = s => { if (s < 60) return Math.max(1, Math.round(s)) + ' s'; const 
 const CLASS_NAMES = ['autoroute', 'voie rapide', 'route principale', 'route secondaire', 'route tertiaire', 'route locale', 'rue', 'zone de rencontre', 'bretelle', 'bretelle'];
 let G = null, W = 0, H = 0, dpr = 1, dirty = true;
 const view = { cx: 0, cy: 0, s: 0.01, minS: 0.002 };
-const st = { mode: 'route', isoLim: 30, race: false, A: null, B: null, next: 'A', crit: 'time', algo: 'astar', explored: false, anim: true,
+const st = { mode: 'route', isoLim: 30, race: false, avoid: false, me: null, A: null, B: null, next: 'A', crit: 'time', algo: 'astar', explored: false, anim: true,
   res: null, main: null, other: null, alt: null, swapped: false, path: null, altPath: null, pts: null, cum: null, plen: 0, steps: null, focus: null, dragging: null };
 let ISO = null;
 const KEY = 'itin-brabant-v2';
@@ -585,7 +636,7 @@ function setPal() {
     route: '#4fb7c0', casing: '#0e0a09', a: '#4fb7c0', b: '#e2577f', ink: '#f3e9e4', halo: 'rgba(28,21,18,.85)', scale: '#f3e9e4',
     runD: { base: 'rgba(226,87,127,.36)', trail: 'rgba(226,87,127,.8)', front: '#ffb3c8', glow: 'rgba(255,120,160,.95)' },
     runA: { base: 'rgba(79,183,192,.36)', trail: 'rgba(79,183,192,.85)', front: '#c4fbff', glow: 'rgba(120,240,250,.95)' },
-    alt: '#3d7a80', glow: 'rgba(120,240,250,.9)', pill: '#251c18',
+    alt: '#3d7a80', glow: 'rgba(120,240,250,.9)', pill: '#251c18', me: '#5aa2ff',
     iso: ['#80ebf7', '#68d3df', '#4ebcc7', '#32a5b0', '#078e9a', '#007984'], isoFront: '#e6fdff'
   } : {
     out: '#f6cfc4', land: { bru: '#ffeae4', vbr: '#fff6f3', wbr: '#fff1ec' }, border: '#990f3d',
@@ -593,7 +644,7 @@ function setPal() {
     route: '#0d7680', casing: '#ffffff', a: '#0d7680', b: '#990f3d', ink: '#1a1817', halo: 'rgba(255,246,243,.9)', scale: '#1a1817',
     runD: { base: 'rgba(153,15,61,.36)', trail: 'rgba(153,15,61,.75)', front: '#d6185a', glow: 'rgba(214,24,90,.9)' },
     runA: { base: 'rgba(13,118,128,.38)', trail: 'rgba(13,118,128,.8)', front: '#0fb5c4', glow: 'rgba(15,181,196,.9)' },
-    alt: '#8db9be', glow: 'rgba(13,118,128,.85)', pill: '#fff6f3',
+    alt: '#8db9be', glow: 'rgba(13,118,128,.85)', pill: '#fff6f3', me: '#1f6fe5',
     iso: ['#004b58', '#005e69', '#00707a', '#2f838c', '#52969e', '#71aab0'], isoFront: '#00c4d4'
   };
   dirty = true;
@@ -725,6 +776,11 @@ function draw() {
   if (!iso && st.altPath && st.altMid && !AN.running && !st.dragging) drawPill(sx(st.altMid.x), sy(st.altMid.y), st.altLabel);
   if (!iso && AN.running && AN.pathP > 0 && AN.pathP < 1 && st.pts) drawComet(ease(AN.pathP));
   if (st.focus) drawFocus(now);
+  if (st.me) {                                     // ma position : cercle de précision + point bleu
+    const x = sx(st.me.x), y = sy(st.me.y), r = st.me.acc * view.s;
+    if (r > 12) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = pal.me + '22'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = pal.me + '66'; ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.fillStyle = pal.me; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
+  }
   for (const k of iso ? ['A'] : ['A', 'B']) {
     const p = st[k]; if (!p) continue;
     const x = sx(p.x), y = sy(p.y);
@@ -853,7 +909,7 @@ function renderHud() {
 function computeIso(refit) {
   ISO = null; AN.iso = null;
   if (!st.A) { renderResult(); cv.dataset.anim = 'done'; dirty = true; return; }
-  const lim = st.isoLim * 60, I = isochrone(G, st.A, lim), step = lim / 6, A = st.A;
+  const lim = st.isoLim * 60, I = isochrone(G, st.A, lim, st.avoid ? costs(G, 'time', true) : undefined), step = lim / 6, A = st.A;
   let cap = 1 << 16, n = 0, X0 = new Float32Array(cap), Y0 = new Float32Array(cap), X1 = new Float32Array(cap), Y1 = new Float32Array(cap), T = new Float32Array(cap), BD = new Uint8Array(cap);
   const km = new Float64Array(6), bb = [Infinity, Infinity, -Infinity, -Infinity];
   const emit = (ax, ay, bx, by, t, band) => {
@@ -983,7 +1039,7 @@ function drawLabels() {
 function drawScale() {
   const target = 110 / view.s, pw = 10 ** Math.floor(Math.log10(target));
   const len = [1, 2, 5, 10].map(k => k * pw).filter(v => v <= target).pop() || pw, px = len * view.s;
-  const x = 14, y = H - 18;
+  const x = 14, y = H - insets()[1] - 18;
   ctx.strokeStyle = pal.scale; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + px, y); ctx.lineTo(x + px, y - 5); ctx.stroke();
   ctx.font = '600 12px "Libre Franklin",system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
   ctx.lineWidth = 3; ctx.strokeStyle = pal.halo; const t = fmtD(len); ctx.strokeText(t, x + 4, y - 4); ctx.fillStyle = pal.scale; ctx.fillText(t, x + 4, y - 4);
@@ -996,10 +1052,14 @@ function resize() {
 const ro = new ResizeObserver(resize); ro.observe(mapw);
 resize(); requestAnimationFrame(frame);
 
+// sur téléphone, le haut (boutons) et le bas (tiroir replié) de la carte sont couverts : on centre dans la partie visible
+const mob = matchMedia('(max-width: 860px)');
+const insets = () => mob.matches ? [62, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--peek')) || 150] : [0, 0];
+function centerOn(x, y) { const [t, b] = insets(); view.cx = x; view.cy = y + (t - b) / 2 / view.s; dirty = true; }
 function fit(x0, y0, x1, y1, pad = 0.12) {
-  const w = Math.max(200, x1 - x0), h = Math.max(200, y1 - y0);
-  view.s = Math.min(6, Math.min(W / (w * (1 + 2 * pad)), H / (h * (1 + 2 * pad))));
-  view.cx = (x0 + x1) / 2; view.cy = (y0 + y1) / 2; dirty = true;
+  const w = Math.max(200, x1 - x0), h = Math.max(200, y1 - y0), [t, b] = insets(), Hv = Math.max(120, H - t - b);
+  view.s = Math.min(6, Math.min(W / (w * (1 + 2 * pad)), Hv / (h * (1 + 2 * pad))));
+  centerOn((x0 + x1) / 2, (y0 + y1) / 2);
 }
 function fitAll() {
   if (st.mode === 'iso' && ISO && ISO.n) { fit(ISO.bb[0], ISO.bb[1], ISO.bb[2], ISO.bb[3], 0.06); return; }
@@ -1022,6 +1082,7 @@ function setNext(k) {
   st.next = k;
   $('pa').setAttribute('aria-pressed', k === 'A'); $('pb').setAttribute('aria-pressed', k === 'B');
   $('hint').textContent = 'Prochain clic sur la carte : ' + (k === 'A' ? 'départ (A).' : 'arrivée (B).');
+  $('rhint').textContent = 'Prochaine touche sur la carte : ' + (k === 'A' ? 'départ (A).' : 'arrivée (B).');
 }
 function place(k, x, y, label) {
   const p = snap(G, x, y);
@@ -1033,6 +1094,7 @@ function place(k, x, y, label) {
 }
 function tap(px, py) {
   if (!G) return;
+  if (mob.matches && panel.dataset.sheet === 'open') { sheet('peek'); return; }
   const w = toWorld(px, py), k = st.mode === 'iso' ? 'A' : st.next;
   if (place(k, w.x, w.y)) { if (k === 'A' && st.mode === 'route') setNext('B'); compute(); save(); }
 }
@@ -1070,8 +1132,9 @@ $('an').onchange = () => {
   if (!st.anim) { AN.running = false; AN.pathP = 1; if (AN.iso) AN.iso.running = false; cv.dataset.anim = 'done'; renderHud(); dirty = true; }
   save();
 };
-$('race').onchange = () => { st.race = $('race').checked; compute(); save(); };
-$('replay').onclick = () => st.mode === 'iso' ? startIsoAnim(true) : startAnim(true);
+$('race').onchange = () => { st.race = $('race').checked; sheet('peek'); compute(); save(); };
+$('nomw').onchange = () => { st.avoid = $('nomw').checked; compute(); save(); };
+$('replay').onclick = () => { sheet('peek'); st.mode === 'iso' ? startIsoAnim(true) : startAnim(true); };
 function setMode(m) {
   st.mode = m;
   $('mr').setAttribute('aria-pressed', m === 'route'); $('mi').setAttribute('aria-pressed', m === 'iso');
@@ -1085,7 +1148,7 @@ function setMode(m) {
 $('mr').onclick = () => { if (st.mode === 'route') return; setMode('route'); compute(true); save(); };
 $('mi').onclick = () => { if (st.mode === 'iso') return; setMode('iso'); compute(true); save(); };
 function setLim(v) { st.isoLim = v; for (const b of document.querySelectorAll('[data-lim]')) b.setAttribute('aria-pressed', +b.dataset.lim === v); }
-for (const b of document.querySelectorAll('[data-lim]')) b.onclick = () => { setLim(+b.dataset.lim); compute(true); save(); };
+for (const b of document.querySelectorAll('[data-lim]')) b.onclick = () => { setLim(+b.dataset.lim); sheet('peek'); compute(true); save(); };
 $('raltb').onclick = () => {
   if (!st.alt) return;
   [st.res, st.alt] = [st.alt, st.res]; st.swapped = !st.swapped; st.focus = null;
@@ -1095,10 +1158,71 @@ $('steps').onclick = ev => {
   const b = ev.target.closest('.stp');
   if (!b || !st.steps || b.dataset.k === undefined) return;
   const x = st.steps[+b.dataset.k];
-  view.cx = x.x; view.cy = x.y; view.s = Math.min(6, Math.max(view.s, 0.35));
+  sheet('peek');
+  view.s = Math.min(6, Math.max(view.s, 0.35)); centerOn(x.x, x.y);
   st.focus = { x: x.x, y: x.y, t0: performance.now() }; dirty = true;
-  if (matchMedia('(max-width: 860px)').matches) mapw.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
 };
+
+// ---------- tiroir (téléphone) : replié = résumé du trajet, ouvert = tout le panneau
+const panel = $('panel');
+function sheet(state) {
+  if (!mob.matches || panel.dataset.sheet === state) return;
+  panel.dataset.sheet = state; $('grab').setAttribute('aria-expanded', state === 'open');
+  if (state === 'peek') panel.scrollTop = 0;
+}
+function measurePeek() {
+  if (!mob.matches) return;
+  let b = 0;
+  for (const el of panel.querySelectorAll('.pk')) if (!el.hidden && el.offsetParent) b = Math.max(b, el.offsetTop + el.offsetHeight);
+  document.documentElement.style.setProperty('--peek', Math.round(b + 16) + 'px');
+  dirty = true;
+}
+{
+  let y0 = null;
+  const g = $('grab');
+  g.addEventListener('pointerdown', ev => { y0 = ev.clientY; g.setPointerCapture(ev.pointerId); });
+  g.addEventListener('pointerup', ev => {
+    if (y0 === null) return;
+    const dy = ev.clientY - y0; y0 = null;
+    sheet(dy < -25 ? 'open' : dy > 25 ? 'peek' : panel.dataset.sheet === 'open' ? 'peek' : 'open');
+  });
+  g.addEventListener('pointercancel', () => { y0 = null; });
+  g.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); sheet(panel.dataset.sheet === 'open' ? 'peek' : 'open'); } });
+  // toucher le résumé replié l'ouvre (sauf ses boutons)
+  $('res').addEventListener('click', ev => { if (panel.dataset.sheet === 'peek' && !ev.target.closest('button')) sheet('open'); });
+  mob.addEventListener('change', () => { panel.dataset.sheet = 'peek'; measurePeek(); });
+  window.addEventListener('resize', measurePeek);
+  if (document.fonts) document.fonts.ready.then(measurePeek);
+}
+
+// ---------- ma position (GPS du téléphone ; la page doit être en https, comme sur GitHub Pages)
+let watchId = null;
+function toWorldLL(lon, lat) { const m = G.meta; return { x: (lon - m.lon0) * m.kx, y: (lat - m.lat0) * m.ky }; }
+function locate() {
+  if (!G) return;
+  if (!('geolocation' in navigator)) { toast('Ce navigateur ne donne pas la position.'); return; }
+  if (!window.isSecureContext) { toast('La position n\'est disponible que sur une page en https (par exemple GitHub Pages).'); return; }
+  const btn = $('loc'); btn.classList.add('busy');
+  navigator.geolocation.getCurrentPosition(pos => {
+    btn.classList.remove('busy');
+    const c = pos.coords, w = toWorldLL(c.longitude, c.latitude), e = RC.ext, m = 3000;
+    if (w.x < e[0] - m || w.x > e[2] + m || w.y < e[1] - m || w.y > e[3] + m) { st.me = null; dirty = true; toast('Tu es en dehors de la carte (Bruxelles, Brabant wallon et Vlaams-Brabant).'); return; }
+    st.me = { x: w.x, y: w.y, acc: c.accuracy || 0 };
+    if (!place('A', w.x, w.y, 'Ma position')) { dirty = true; return; }
+    if (c.accuracy > 500) toast('Position approximative (à ' + fmtD(c.accuracy) + ' près).');
+    if (st.mode === 'route' && !st.B) setNext('B');
+    if (st.mode === 'iso' || st.B) compute(true);
+    else { compute(); view.s = Math.max(view.s, 0.08); centerOn(w.x, w.y); }
+    save();
+    if (watchId === null) watchId = navigator.geolocation.watchPosition(p => {
+      const q = toWorldLL(p.coords.longitude, p.coords.latitude); st.me = { x: q.x, y: q.y, acc: p.coords.accuracy || 0 }; dirty = true;
+    }, () => { }, { enableHighAccuracy: true, maximumAge: 10000 });
+  }, err => {
+    btn.classList.remove('busy');
+    toast(err.code === 1 ? 'Localisation refusée : autorise-la pour cette page dans les réglages du navigateur.' : 'Position introuvable pour l\'instant. Active la localisation (GPS) et réessaie.');
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 });
+}
+$('loc').onclick = locate;
 let toastT;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 3200); }
 
@@ -1142,9 +1266,10 @@ function compute(refit) {
   if (st.mode === 'iso') { st.res = st.main = null; setPaths(); computeIso(refit); return; }
   ISO = null; AN.iso = null;
   if (!st.A || !st.B) { st.res = st.main = null; setPaths(); renderResult(); startAnim(); dirty = true; return; }
-  const r = route(G, st.A, st.B, st.crit, st.algo), otherAlgo = st.algo === 'astar' ? 'dijkstra' : 'astar';
+  const cst = st.avoid ? costs(G, st.crit, true) : undefined;
+  const r = route(G, st.A, st.B, st.crit, st.algo, cst), otherAlgo = st.algo === 'astar' ? 'dijkstra' : 'astar';
   st.res = st.main = r;
-  if (st.race && r.found) st.other = route(G, st.A, st.B, st.crit, otherAlgo);
+  if (st.race && r.found) st.other = route(G, st.A, st.B, st.crit, otherAlgo, cst);
   setPaths();
   if (r.found && refit) fitAll();
   renderResult();
@@ -1153,8 +1278,8 @@ function compute(refit) {
   // ensuite, sans bloquer l'affichage : l'autre algorithme (comparaison) et l'itinéraire alternatif
   cmpT = setTimeout(() => {
     if (st.main !== r || !r.found) return;
-    if (!st.other) st.other = route(G, st.A, st.B, st.crit, otherAlgo);
-    st.alt = alternative(G, st.A, st.B, st.crit, r);
+    if (!st.other) st.other = route(G, st.A, st.B, st.crit, otherAlgo, cst);
+    st.alt = alternative(G, st.A, st.B, st.crit, r, cst);
     setPaths(); renderResult(); dirty = true;
   }, 80);
 }
@@ -1280,8 +1405,13 @@ function viaName(r, base) {
   return best;
 }
 function renderResult() {
+  renderResultInner();
+  $('rhint').textContent = st.mode === 'iso' ? 'Touche la carte pour changer le départ (A).' : 'Prochaine touche sur la carte : ' + (st.next === 'A' ? 'départ (A).' : 'arrivée (B).');
+  measurePeek();
+}
+function renderResultInner() {
   renderHud();
-  $('ralt').hidden = true;
+  $('ralt').hidden = true; $('rleg').hidden = true;
   if (st.mode === 'iso') { renderIso(); return; }
   $('replay').textContent = '▶ Revoir la recherche';
   const r = st.res;
@@ -1292,12 +1422,12 @@ function renderResult() {
     return;
   }
   if (!r.found) {
-    $('rbig').textContent = 'Aucun trajet'; $('rsub').textContent = 'Les sens uniques et les interdictions ne permettent pas d\'aller de A à B à partir de ces routes. Déplace un point.';
+    $('rbig').textContent = 'Aucun trajet'; $('rsub').textContent = 'Les sens uniques et les interdictions' + (st.avoid ? ', sans autoroute,' : '') + ' ne permettent pas d\'aller de A à B à partir de ces routes. Déplace un point' + (st.avoid ? ' ou décoche « Sans autoroute ».' : '.');
     $('rstats').innerHTML = ''; $('rbars').innerHTML = ''; $('steps').innerHTML = ''; return;
   }
   const fast = st.crit === 'time', m = st.main;
   $('rbig').textContent = fast ? fmtT(r.time) : fmtD(r.len);
-  $('rsub').textContent = (fast ? fmtD(r.len) : fmtT(r.time)) + ' · moyenne ' + Math.round(r.len / Math.max(1, r.time) * 3.6) + ' km/h' + (st.swapped ? ' · itinéraire alternatif' : '');
+  $('rsub').textContent = (fast ? fmtD(r.len) : fmtT(r.time)) + ' · moyenne ' + Math.round(r.len / Math.max(1, r.time) * 3.6) + ' km/h' + (st.avoid ? ' · sans autoroute' : '') + (st.swapped ? ' · itinéraire alternatif' : '');
   const name = st.algo === 'astar' ? 'A*' : 'Dijkstra';
   $('rstats').innerHTML = '<div><b>' + name + '</b> : ' + nf.format(m.settled) + ' tronçons examinés, calculé en ' + Math.max(1, Math.round(m.ms)) + ' ms</div>';
   const o = st.other;
@@ -1327,8 +1457,10 @@ function renderIso() {
   const tot = ISO.km.reduce((u, v) => u + v, 0), stp = ISO.lim / 6 / 60;
   const lab = b => b === 0 ? 'moins de ' + nf.format(stp) + ' min' : nf.format(b * stp) + ' à ' + nf.format((b + 1) * stp) + ' min';
   $('rbig').textContent = ISO.lim >= 3600 ? '1 h' : Math.round(ISO.lim / 60) + ' min';
-  $('rsub').textContent = fmtD(tot) + ' de routes atteignables depuis A';
+  $('rsub').textContent = fmtD(tot) + ' de routes atteignables depuis A' + (st.avoid ? ', sans autoroute' : '');
   $('rstats').innerHTML = '<div><b>Dijkstra sans arrivée</b> : ' + nf.format(ISO.settled) + ' tronçons examinés, calculé en ' + Math.max(1, Math.round(ISO.ms)) + ' ms.' + (matchMedia('(hover: hover)').matches ? ' Survole la carte pour lire un temps.' : '') + '</div>';
+  $('rleg').innerHTML = pal.iso.map(c => '<i style="background:' + c + '"></i>').join('') + pal.iso.map((c, b) => '<span>' + (b === 5 ? nf.format(b * stp) + '–' + nf.format(6 * stp) + ' min' : nf.format(b * stp)) + '</span>').join('');
+  $('rleg').hidden = false;
   $('rbars').innerHTML = '<div class="leg">' + [...ISO.km].map((k, b) => '<i style="background:' + pal.iso[b] + '"></i><span>' + lab(b) + '</span><span class="km">' + fmtD(k) + '</span>').join('') + '</div>';
 }
 
@@ -1425,7 +1557,7 @@ function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify({
       A: st.A && [st.A.x, st.A.y], B: st.B && [st.B.x, st.B.y], qa: $('qa').value, qb: $('qb').value,
-      crit: st.crit, algo: st.algo, explored: st.explored, anim: st.anim, next: st.next, mode: st.mode, isoLim: st.isoLim, race: st.race
+      crit: st.crit, algo: st.algo, explored: st.explored, anim: st.anim, next: st.next, mode: st.mode, isoLim: st.isoLim, race: st.race, avoid: st.avoid
     }));
   } catch (e) { }
 }
@@ -1439,6 +1571,7 @@ function restore() {
     st.explored = !!s.explored; $('ex').checked = st.explored;
     st.anim = s.anim !== false; $('an').checked = st.anim;
     st.race = !!s.race; $('race').checked = st.race;
+    st.avoid = !!s.avoid; $('nomw').checked = st.avoid;
     setLim([12, 30, 60].includes(s.isoLim) ? s.isoLim : 30);
     setMode(s.mode === 'iso' ? 'iso' : 'route');
     if (st.mode === 'route') setNext(s.next === 'A' ? 'A' : 'B');

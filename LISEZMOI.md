@@ -13,6 +13,9 @@ Fonctions de la page :
 - **Course A* contre Dijkstra** (case à cocher, facultative) : les deux recherches s'animent en même temps, au même rythme (autant de tronçons par seconde) ; un encadré compte les tronçons de chacun et donne le rapport à la fin.
 - **Feuille de route** : consignes de navigation (tourne à gauche, prends légèrement à droite, au rond-point prends la 2e sortie, prends la bretelle, rejoins l'autoroute, prends la sortie, fais demi-tour), calculées sur l'angle réel entre les tronçons. Un clic sur une consigne centre la carte sur la manœuvre.
 - **Autre itinéraire** : on rallonge les tronçons du meilleur trajet (×1,4, puis ×2, puis ×4) et on relance A* ; proposé seulement s'il partage au plus 70 % de sa longueur avec le meilleur et coûte au plus 35 % de plus. Bouton « Prendre celui-ci » pour l'afficher en principal.
+- **Ma position** : le bouton viseur sur la carte prend la position du téléphone (GPS) comme départ et l'affiche en point bleu. Il faut que la page soit en https (c'est le cas sur GitHub Pages) et accepter la demande du navigateur.
+- **Sans autoroute** : case à cocher ; les autoroutes et leurs bretelles sont exclues (itinéraire, autre itinéraire et carte des temps). Les voies rapides (N4, R0 hors autoroute…) restent permises.
+- **Sur téléphone** : la carte prend tout l'écran ; le panneau devient un tiroir qui, replié, ne montre que l'essentiel (temps, distance, autre itinéraire). On le tire vers le haut pour la feuille de route et les réglages.
 - **Carte des temps** : depuis A, chaque bout de route est coloré selon le temps pour l'atteindre (12 min, 30 min ou 1 h, en 6 bandes), avec la longueur de route par bande ; au survol de la souris, le temps exact. Même calcul que l'itinéraire (Dijkstra sans arrivée, mêmes interdits) : `test_core.js` vérifie que le temps lu sur la carte = le temps du trajet calculé.
 
 ## Mettre la page en ligne avec GitHub Pages

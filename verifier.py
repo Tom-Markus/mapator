@@ -82,6 +82,9 @@ check(bool(iso) and int(iso.group(1)) > 0 and iso.group(2) == '0' and iso.group(
 alt = re.search(r"itinéraire alternatif : (\d+) trouvés sur (\d+), violations = (\d+), enchaînements invalides = (\d+), plus rapides que le meilleur = (\d+), erreurs de reconstitution = (\d+), ruptures de tracé = (\d+)", core)
 check(bool(alt) and all(x == '0' for x in alt.groups()[2:]), 'itinéraire alternatif : aucun interdit, jamais meilleur que le meilleur',
       (f"{alt.group(1)} proposés sur {alt.group(2)} trajets ; violations {alt.group(3)}, enchaînements {alt.group(4)}, plus rapides {alt.group(5)}, reconstitution {alt.group(6)}, ruptures {alt.group(7)}" if alt else 'résultat absent du journal'))
+nm = re.search(r"sans autoroute : (\d+) trajets, sans trajet = (\d+), écarts A\*/Dijkstra = (\d+), tronçons d'autoroute = (\d+), meilleurs qu'avec autoroutes = (\d+), erreurs de reconstitution = (\d+), enchaînements invalides = (\d+), violations = (\d+), alternatifs incorrects = (\d+), carte des temps : (\d+) points, écarts = (\d+)", core)
+check(bool(nm) and all(nm.group(i) == '0' for i in (3, 4, 5, 6, 7, 8, 9, 11)) and int(nm.group(10)) > 0, 'sans autoroute : exact, aucune autoroute, aucun interdit',
+      (f"{nm.group(1)} trajets ({nm.group(2)} sans trajet possible) : écarts {nm.group(3)}, autoroute {nm.group(4)}, meilleurs {nm.group(5)}, reconstitution {nm.group(6)}, enchaînements {nm.group(7)}, violations {nm.group(8)}, alternatifs {nm.group(9)} ; carte des temps {nm.group(10)} points, écarts {nm.group(11)}" if nm else 'résultat absent du journal'))
 perf = re.search(r"moyenne \(temps\) : (.*)", core)
 
 out = [f"# Rapport de construction — {time.strftime('%Y-%m-%d %H:%M')}", '',

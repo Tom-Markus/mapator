@@ -5,12 +5,14 @@
 // - pour chaque trajet et chaque critère : A* = Dijkstra, coût reconstitué = coût trouvé, tracé continu,
 //   arcs bien enchaînés et aucun motif interdit dans la suite des arcs parcourus ;
 // - carte des temps : pour des points au hasard, le temps lu sur la carte = le temps du trajet calculé par route() ;
-// - itinéraire alternatif : mêmes contrôles d'enchaînement et d'interdits, jamais plus rapide que le meilleur.
+// - itinéraire alternatif : mêmes contrôles d'enchaînement et d'interdits, jamais plus rapide que le meilleur ;
+// - sans autoroute : A* = Dijkstra, aucun tronçon d'autoroute ni de bretelle d'autoroute, jamais meilleur qu'avec autoroutes,
+//   aucun interdit, et la carte des temps sans autoroute = route() sans autoroute.
 const fs = require('fs');
 const { performance } = require('perf_hooks');
 const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 const core = html.split('/*CORE-START*/')[1].split('/*CORE-END*/')[0];
-const C = new Function('performance', core + '; return { parseGraph, buildSnapGrid, snap, route, slicePiece, isochrone, isoAt, alternative };')(performance);
+const C = new Function('performance', core + '; return { parseGraph, buildSnapGrid, snap, route, slicePiece, isochrone, isoAt, alternative, costs };')(performance);
 const [, , graphPath, outPath, nPairsArg] = process.argv;
 const t0 = performance.now();
 const G = C.parseGraph(JSON.parse(fs.readFileSync(graphPath, 'utf8')));
@@ -127,5 +129,41 @@ console.log(`interdits : ${G.patterns.length} motifs, violations = ${r.viol + q.
     }
   }
   console.log(`itinéraire alternatif : ${found} trouvés sur ${tried}, violations = ${viol}, enchaînements invalides = ${chain}, plus rapides que le meilleur = ${faster}, erreurs de reconstitution = ${pieceErr}, ruptures de tracé = ${contErr}`);
+}
+
+// 5. sans autoroute (classes 0 et 8 interdites)
+{
+  let n = 0, nf = 0, mism = 0, mw = 0, better = 0, viol = 0, chain = 0, pieceErr = 0, altBad = 0, isoN = 0, isoErr = 0;
+  for (const [A, B] of random.slice(0, 150)) {
+    for (const crit of ['time', 'dist']) {
+      const c = C.costs(G, crit, true), ra = C.route(G, A, B, crit, 'astar', c), rd = C.route(G, A, B, crit, 'dijkstra', c);
+      n++;
+      if (ra.found !== rd.found) mism++;
+      if (!ra.found) { nf++; continue; }
+      if (Math.abs(ra.cost - rd.cost) > 1e-7 * Math.max(1, ra.cost)) mism++;
+      if (ra.pieces.some(([e]) => G.ec[e] === 0 || G.ec[e] === 8)) mw++;
+      const rn = C.route(G, A, B, crit, 'astar');
+      if (ra.cost < rn.cost - 1e-6 * Math.max(1, rn.cost)) better++;
+      const v = crit === 'time' ? ra.time : ra.len;
+      if (Math.abs(v - ra.cost) > 1e-6 * Math.max(1, v)) pieceErr++;
+      const arcs = ra.arcs;
+      if (arcs.length !== ra.pieces.length || arcs.some((a, i) => i > 0 && tail(a) !== head(arcs[i - 1]))) chain++;
+      for (let i = 0; i < arcs.length; i++) for (let L = 2; L <= maxLen && i + L <= arcs.length; L++) if (forbidden.has(arcs.slice(i, i + L).join(','))) viol++;
+      const al = C.alternative(G, A, B, crit, ra, c);
+      if (al && (al.pieces.some(([e]) => G.ec[e] === 0 || G.ec[e] === 8) || (crit === 'time' ? al.time : al.len) < v - 1e-6 * Math.max(1, v))) altBad++;
+    }
+  }
+  for (let k = 0; k < 10; k++) {
+    const A = random[k * 11 % random.length][0], c = C.costs(G, 'time', true), I = C.isochrone(G, A, 1800, c);
+    for (let j = 0; j < 30; j++) {
+      const e = Math.floor(rnd() * G.E), B = at(e, rnd()), T = C.isoAt(G, I, e, B.t);
+      if (G.ec[e] === 0 || G.ec[e] === 8) { if (T < Infinity && e !== A.e) isoErr++; continue; }
+      const r = C.route(G, A, B, 'time', 'dijkstra', c);
+      isoN++;
+      if (T <= 1800) { if (!r.found || Math.abs(r.cost - T) > 1e-6 * Math.max(1, T)) isoErr++; }
+      else if (r.found && r.cost < 1800 - 1e-6) isoErr++;
+    }
+  }
+  console.log(`sans autoroute : ${n} trajets, sans trajet = ${nf}, écarts A*/Dijkstra = ${mism}, tronçons d'autoroute = ${mw}, meilleurs qu'avec autoroutes = ${better}, erreurs de reconstitution = ${pieceErr}, enchaînements invalides = ${chain}, violations = ${viol}, alternatifs incorrects = ${altBad}, carte des temps : ${isoN} points, écarts = ${isoErr}`);
 }
 fs.writeFileSync(outPath, JSON.stringify(out));
