@@ -1,0 +1,67 @@
+# Carte d'itinéraire — Bruxelles, Brabant wallon, Vlaams-Brabant
+
+Réponds à Tom en français, de façon directe. Il est débutant en Python : explique la logique avant la syntaxe quand tu lui montres du code.
+
+## Objectif
+
+Une page (`index.html` + `graph.json` dans le même dossier) où l'on place n'importe quel point A et B dans les trois entités, et où A* trouve toujours le chemin le plus rapide (même coût que Dijkstra et qu'un Dijkstra indépendant de scipy).
+
+**Ta mission dans cette session** : produire le vrai `graph.json` à partir d'OpenStreetMap, prouver qu'il est juste, et le pousser dans le repo. **La publication en artefact se fera ensuite dans la conversation claude.ai de Tom**, pas ici : un artefact Claude Code est une seule page HTML autonome (16 Mio maximum une fois rendue), alors que cette page charge `graph.json` à côté d'elle.
+
+## Fichiers
+
+- `index.html` : carte canvas + cœur (entre `/*CORE-START*/` et `/*CORE-END*/`) : `parseGraph`, `buildSnapGrid`, `snap`, `route` (A* ou Dijkstra), `slicePiece`.
+- `build_graph.py` : extrait OSM (.osm.pbf ou .osm) → `graph.json`. Options : `--bbox` (tests seulement), `--simplify M`.
+- `test_core.js` : A* contre Dijkstra (extrait le cœur de `index.html`), écrit `pairs.json`.
+- `check_ref.py` : Dijkstra de scipy sur les mêmes paires.
+- `pipeline.sh` : tout enchaîne (téléchargement, construction avec allègement automatique 2 → 5 → 10 m, tests, `verifier.py`).
+- `verifier.py` : écrit `RAPPORT.md` et sort en erreur si un critère manque.
+- `make_synth.py`, `check_page.py` : fichier OSM synthétique et rendu de la page dans Chromium sans interface (Playwright).
+- `ci/build-graph.yml` : plan B GitHub Actions.
+
+## Déjà fait (session claude.ai du 14 décembre 2026)
+
+- v2 de `build_graph.py` : limites prises seulement si `boundary=administrative` ; plus grande surface si plusieurs candidats ; journal avec relation retenue et surface comparée à l'attendu (≈ 162 / 2 118 / 1 097 km², alerte au-delà de ±5 %). En v1 le dernier objet portant le code ISO gagnait (bug reproduit sur données synthétiques).
+- `index.html` : régions remplies en `evenodd`.
+- Tests sur fichier synthétique (3 limites, Bruxelles en enclave, objet parasite) : 0 écart sur 400 trajets × 2 critères, 0 écart contre scipy, page OK en clair et en sombre, ordinateur et mobile.
+- Jamais testé sur la vraie Belgique : le réseau de la session claude.ai bloquait Geofabrik.
+
+## Étapes
+
+1. Crée `.gitignore` : `*.osm.pbf`, `*.osm`, `*.part`, `pairs*.json`, `*.log`, `__pycache__/`. Le .pbf (≈ 670 Mo) ne doit jamais être commité (GitHub refuse au-delà de 100 Mo).
+2. Vérifie l'accès : `curl -sSI https://download.geofabrik.de/europe/belgium-latest.osm.pbf`. Si c'est refusé, arrête-toi et va à « Si Geofabrik est bloqué ».
+3. Lance la chaîne **en arrière-plan** (téléchargement + 3 lectures complètes du fichier : plus long que la limite d'une commande) :
+   `nohup bash pipeline.sh > pipeline.log 2>&1 &` puis surveille avec `tail -n 20 pipeline.log` jusqu'à la fin. La VM (4 vCPU, 16 Go) suffit.
+4. Lis `RAPPORT.md`. Critères (tous obligatoires) :
+   - 3 limites trouvées, surfaces à ±5 % de l'attendu, et relations retenues plausibles (Région de Bruxelles-Capitale, provinces du Brabant wallon et du Vlaams-Brabant) ;
+   - ≥ 300 trajets, 0 écart A*/Dijkstra, 0 trajet introuvable, coût reconstitué = coût trouvé, tracé continu ;
+   - 0 écart contre scipy ;
+   - `graph.json` ≤ 20 Mio.
+5. Si un critère échoue : trouve la cause, corrige, relance. N'assouplis jamais un contrôle pour le faire passer. Si les limites sont mal détectées, regarde ce que contient réellement le fichier (par exemple avec pyosmium : objets portant `ISO3166-2` = BE-BRU/BE-WBR/BE-VBR, leurs tags `boundary`, `admin_level`, `type`) et corrige `build_graph.py`.
+6. Si `graph.json` dépasse encore 20 Mio avec `--simplify 10` : passe à un encodage plus compact, en respectant les règles ci-dessous, en adaptant `parseGraph` (index.html), `check_ref.py` et au besoin `test_core.js`, puis relance tous les tests. Montre à Tom l'avant/après en Mo.
+7. Si possible, rends la page avec le vrai graphe : `pip install playwright && python3 -m playwright install chromium`, puis `python3 check_page.py <dossier avec index.html et graph.json> captures`. Si Chromium ne s'installe pas (réseau), dis-le simplement.
+8. Commit et push : `graph.json`, `RAPPORT.md`, `.gitignore` et tes changements de code. Message final à Tom : résumé de `RAPPORT.md`, taille de `graph.json`, hash du commit, et ce qu'il doit dire dans la conversation claude.ai pour la publication.
+
+## Règles
+
+- **Ne touche pas au calcul des temps** : vitesses par défaut (`DEFAULT`), coefficients (`FACTOR`), `ZONE_SPEED`, `parse_speed`, longueur haversine sur le tracé d'origine, arrondis `ceil` en décisecondes et décimètres. La simplification et tout changement de format ne doivent modifier aucun champ `u, v, flags, classe, temps_ds, longueur_dm, nom` d'un tronçon (vérifie-le en comparant deux sorties).
+- **Heuristique d'A*** : `h = 0,99 × (distance − 0,1 m) / vmax`. Elle reste admissible parce que la projection locale déforme de moins de 1 % sur la zone et que les coordonnées sont au décimètre. Si tu changes la précision des coordonnées, adapte la marge de 0,1 m en conséquence.
+- Pas de `--bbox` pour le vrai graphe : la zone doit venir des 3 limites + 3 km de marge.
+- Licence : données © contributeurs OpenStreetMap, ODbL (déjà cité dans la page).
+
+## Si Geofabrik est bloqué
+
+1. **Réglage de l'environnement** (à faire par Tom) : sur claude.ai/code, ouvrir l'environnement (sélecteur sous la zone de message, ou menu ⋯ de la session → Edit environment) → Network access : **Limited**, garder **Allow package managers** coché, et dans **Allowed domains** : `download.geofabrik.de` et `overpass-api.de`, un par ligne. Une session en cours suit le nouveau réglage en une minute environ ; sinon, nouvelle session.
+2. **Plan B, GitHub Actions** : copie `ci/build-graph.yml` dans `.github/workflows/build-graph.yml`, pousse, et demande à Tom de lancer « Construire graph.json » depuis l'onglet Actions du repo. Le workflow lance `pipeline.sh` et pousse `graph.json` + `RAPPORT.md`. Ensuite, `git pull` et relance `test_core.js` + `check_ref.py` ici pour confirmer.
+3. **Plan C, Overpass** (si overpass-api.de passe mais pas Geofabrik) : enregistre le résultat avec l'extension `.osm` (pyosmium lit le XML OSM, `build_graph.py` n'a pas besoin d'être modifié), puis `bash pipeline.sh zone.osm`. Requête (POST sur `https://overpass-api.de/api/interpreter`, champ `data`) :
+
+```
+[out:xml][timeout:1800][maxsize:2000000000];
+(
+  way["highway"~"^(motorway|trunk|primary|secondary|tertiary)(_link)?$|^(unclassified|residential|living_street)$"](50.45,3.80,51.12,5.35);
+  node["place"~"^(city|town|village|suburb)$"](50.45,3.80,51.12,5.35);
+  rel["boundary"="administrative"]["ISO3166-2"~"^BE-(BRU|WBR|VBR)$"];
+);
+(._;>;);
+out body;
+```

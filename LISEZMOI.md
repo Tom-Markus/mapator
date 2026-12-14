@@ -1,0 +1,44 @@
+# Carte itinéraire Bruxelles + Brabant wallon + Vlaams-Brabant
+
+Contenu :
+- `index.html` : la page (carte en canvas, A* exact, Dijkstra pour comparer, feuille de route). Elle charge `graph.json` posé à côté d'elle.
+- `build_graph.py` : transforme l'extrait OpenStreetMap de la Belgique en `graph.json` (routes carrossables, sens uniques, vitesses, découpe aux 3 entités + 3 km de marge).
+- `test_core.js` et `check_ref.py` : vérifient qu'A* donne exactement le même coût que Dijkstra et qu'un Dijkstra indépendant (scipy), sur des centaines de trajets au hasard.
+- `make_synth.py` et `check_page.py` : test hors ligne (fichier OSM synthétique avec les 3 limites, puis rendu de la page dans Chromium sans interface).
+
+Le plus simple : `bash pipeline.sh` fait tout (téléchargement, construction, allègement si > 20 Mio, tests sur 300 trajets) et écrit `RAPPORT.md` ; code de sortie 0 = tout est bon, 1 = un critère échoue, 2 = Geofabrik injoignable. Pour une session Claude Code, tout est décrit dans `CLAUDE.md` ; `ci/build-graph.yml` est le plan B GitHub Actions.
+
+Étapes détaillées (il faut que download.geofabrik.de soit joignable depuis l'environnement d'exécution) :
+
+```
+pip install --break-system-packages osmium shapely numpy scipy
+curl -L -o belgium.osm.pbf https://download.geofabrik.de/europe/belgium-latest.osm.pbf
+python3 build_graph.py belgium.osm.pbf graph.json
+node test_core.js graph.json pairs.json 300
+python3 check_ref.py graph.json pairs.json
+```
+
+Si `graph.json` dépasse environ 20 Mo : relancer `build_graph.py` avec `--simplify 5` (ou plus). Seul le tracé dessiné est simplifié ; les temps, longueurs, sens et noms des tronçons sont calculés sur le tracé d'origine et ne changent pas (vérifié : records identiques entre `--simplify 2` et `--simplify 8`).
+
+Puis publier `index.html` + `graph.json` ensemble comme artefact (même dossier).
+
+## Limites administratives (v2)
+
+Au premier lancement, le journal affiche pour chaque code la relation retenue (id OSM, nom, admin_level) et sa surface, comparée à la surface attendue (≈ 162 km² pour BE-BRU, 2 118 pour BE-VBR, 1 097 pour BE-WBR ; alerte si l'écart dépasse 5 %).
+
+Corrections par rapport à la v1 :
+- seuls les objets `boundary=administrative` sont pris ; s'il y en a plusieurs pour un même code, le plus grand est gardé et les autres sont listés. En v1, le dernier objet portant le code ISO gagnait : un objet parasite pouvait remplacer la vraie limite (reproduit sur le fichier synthétique : Bruxelles devenait un carré de 1,6 km², et ses rues auraient reçu les vitesses par défaut flamandes) ;
+- la page remplit les régions avec la règle `evenodd`, pour que le trou de Bruxelles dans le Vlaams-Brabant reste visible quel que soit le sens des anneaux.
+
+## Déjà testé
+
+- Monaco (v1, avec `--bbox`) : 0 écart sur 400 trajets.
+- Fichier synthétique (v2, sans `--bbox`, donc avec détection des 3 limites, enclave de Bruxelles et objet parasite) : 0 écart A*/Dijkstra et 0 écart contre scipy sur 400 trajets × 2 critères, tracé continu ; page affichée et trajet calculé dans Chromium, en clair et en sombre, sur ordinateur et sur téléphone.
+- Pas encore testé sur la vraie Belgique : le téléchargement a été refusé par le proxy réseau de la session.
+
+```
+python3 make_synth.py synth.osm.pbf
+python3 build_graph.py synth.osm.pbf graph.json
+node test_core.js graph.json pairs.json 400
+python3 check_ref.py graph.json pairs.json
+```

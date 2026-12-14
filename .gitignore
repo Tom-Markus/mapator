@@ -1,0 +1,6 @@
+*.osm.pbf
+*.osm
+*.part
+pairs*.json
+*.log
+__pycache__/
