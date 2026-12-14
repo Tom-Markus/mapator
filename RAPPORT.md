@@ -1,4 +1,4 @@
-# Rapport de construction — 2026-12-14 14:22
+# Rapport de construction — 2026-12-14 14:49
 
 Source : `belgium.osm.pbf`
 
@@ -27,4 +27,4 @@ Source : `belgium.osm.pbf`
 | OK | carte des temps = temps des trajets calculés | 662 points : écarts 0 ; 138 points au-delà de 30 min : erreurs 0 |
 | OK | itinéraire alternatif : aucun interdit, jamais meilleur que le meilleur | 188 proposés sur 200 trajets ; violations 0, enchaînements 0, plus rapides 0, reconstitution 0, ruptures 0 |
 
-Performance moyenne : A* 73144 tronçons, 17.1 ms | Dijkstra 141210 tronçons, 31.2 ms | accrochage 0.02 ms
+Performance moyenne : A* 73144 tronçons, 24.5 ms | Dijkstra 141210 tronçons, 46.0 ms | accrochage 0.02 ms
