@@ -8,6 +8,13 @@ Contenu :
 
 Le réseau respecte les sens uniques, les interdictions de tourner d'OpenStreetMap (y compris sur plusieurs tronçons) et les potelets ou barrières fermées. Le tracé est exact (pas de simplification tant que le fichier reste sous 20 Mio). La page peut animer la recherche : on voit les tronçons examinés par A* (ou Dijkstra) dans l'ordre, puis le chemin retenu.
 
+Fonctions de la page :
+- **Itinéraire** : le plus rapide ou le plus court, avec A* ou Dijkstra (même résultat, A* examine moins de tronçons). L'animation montre la recherche en « comète » (front lumineux, traîne, zone déjà vue en retrait), puis le chemin se dessine derrière un point lumineux.
+- **Course A* contre Dijkstra** (case à cocher, facultative) : les deux recherches s'animent en même temps, au même rythme (autant de tronçons par seconde) ; un encadré compte les tronçons de chacun et donne le rapport à la fin.
+- **Feuille de route** : consignes de navigation (tourne à gauche, prends légèrement à droite, au rond-point prends la 2e sortie, prends la bretelle, rejoins l'autoroute, prends la sortie, fais demi-tour), calculées sur l'angle réel entre les tronçons. Un clic sur une consigne centre la carte sur la manœuvre.
+- **Autre itinéraire** : on rallonge les tronçons du meilleur trajet (×1,4, puis ×2, puis ×4) et on relance A* ; proposé seulement s'il partage au plus 70 % de sa longueur avec le meilleur et coûte au plus 35 % de plus. Bouton « Prendre celui-ci » pour l'afficher en principal.
+- **Carte des temps** : depuis A, chaque bout de route est coloré selon le temps pour l'atteindre (12 min, 30 min ou 1 h, en 6 bandes), avec la longueur de route par bande ; au survol de la souris, le temps exact. Même calcul que l'itinéraire (Dijkstra sans arrivée, mêmes interdits) : `test_core.js` vérifie que le temps lu sur la carte = le temps du trajet calculé.
+
 ## Mettre la page en ligne avec GitHub Pages
 
 Les deux fichiers `index.html` et `graph.json` sont à la racine de la branche `main` (le fichier `.nojekyll` évite un traitement inutile par Jekyll). Dans le repo sur GitHub : Settings → Pages → Build and deployment → Source : « Deploy from a branch » → Branch : `main`, dossier `/ (root)` → Save. Après une à deux minutes, la page est à l'adresse `https://<compte>.github.io/<repo>/`.

@@ -3,12 +3,14 @@
 // - nb_paires trajets au hasard, plus jusqu'à 200 trajets « ciblés » qui partent du premier tronçon d'une interdiction
 //   de tourner et arrivent sur son dernier tronçon (le chemin le plus direct est justement interdit) ;
 // - pour chaque trajet et chaque critère : A* = Dijkstra, coût reconstitué = coût trouvé, tracé continu,
-//   arcs bien enchaînés et aucun motif interdit dans la suite des arcs parcourus.
+//   arcs bien enchaînés et aucun motif interdit dans la suite des arcs parcourus ;
+// - carte des temps : pour des points au hasard, le temps lu sur la carte = le temps du trajet calculé par route() ;
+// - itinéraire alternatif : mêmes contrôles d'enchaînement et d'interdits, jamais plus rapide que le meilleur.
 const fs = require('fs');
 const { performance } = require('perf_hooks');
 const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 const core = html.split('/*CORE-START*/')[1].split('/*CORE-END*/')[0];
-const C = new Function('performance', core + '; return { parseGraph, buildSnapGrid, snap, route, slicePiece };')(performance);
+const C = new Function('performance', core + '; return { parseGraph, buildSnapGrid, snap, route, slicePiece, isochrone, isoAt, alternative };')(performance);
 const [, , graphPath, outPath, nPairsArg] = process.argv;
 const t0 = performance.now();
 const G = C.parseGraph(JSON.parse(fs.readFileSync(graphPath, 'utf8')));
@@ -80,4 +82,50 @@ for (let k = 0; k < nT; k++) {
 const q = run(targeted);
 console.log(`${q.n} paires ciblées sur des interdits × 2 critères : écarts A*/Dijkstra = ${q.mism}, sans trajet = ${q.notFound}, erreurs de reconstitution = ${q.pieceErr}, ruptures de tracé = ${q.contErr}`);
 console.log(`interdits : ${G.patterns.length} motifs, violations = ${r.viol + q.viol}, enchaînements invalides = ${r.chainErr + q.chainErr}`);
+
+// 3. carte des temps : 20 départs, 40 points chacun (30 atteints en moins de 30 min, 10 au hasard)
+{
+  const LIM = 1800;
+  let n = 0, err = 0, errOut = 0, nOut = 0, ms = 0;
+  for (let k = 0; k < 20; k++) {
+    const A = random[k * 7 % random.length][0], I = C.isochrone(G, A, LIM);
+    ms += I.ms;
+    const reached = [];
+    for (let e = 0; e < G.E; e++) if (C.isoAt(G, I, e, 0.5) <= LIM) reached.push(e);
+    for (let j = 0; j < 40; j++) {
+      const e = j < 30 && reached.length ? reached[Math.floor(rnd() * reached.length)] : Math.floor(rnd() * G.E);
+      const x = rnd(), B = at(e, x), T = C.isoAt(G, I, e, B.t);
+      const r = C.route(G, A, B, 'time', 'dijkstra');
+      if (T <= LIM) { n++; if (!r.found || Math.abs(r.cost - T) > 1e-6 * Math.max(1, T)) err++; }
+      else { nOut++; if (r.found && r.cost < LIM - 1e-6) errOut++; }
+    }
+  }
+  console.log(`carte des temps : ${n} points à moins de 30 min, écarts avec route() = ${err} ; ${nOut} points au-delà, erreurs = ${errOut} ; ${(ms / 20).toFixed(0)} ms par carte`);
+}
+
+// 4. itinéraire alternatif sur 100 trajets
+{
+  let tried = 0, found = 0, viol = 0, chain = 0, faster = 0, pieceErr = 0, contErr = 0;
+  for (const [A, B] of random.slice(0, 100)) {
+    for (const crit of ['time', 'dist']) {
+      const best = C.route(G, A, B, crit, 'astar');
+      if (!best.found) continue;
+      tried++;
+      const r = C.alternative(G, A, B, crit, best);
+      if (!r) continue;
+      found++;
+      const arcs = r.arcs;
+      if (arcs.length !== r.pieces.length || arcs[0] >> 1 !== A.e || arcs[arcs.length - 1] >> 1 !== B.e ||
+          r.pieces.some((p, i) => p[0] !== arcs[i] >> 1) || arcs.some((a, i) => i > 0 && tail(a) !== head(arcs[i - 1]))) chain++;
+      for (let i = 0; i < arcs.length; i++) for (let L = 2; L <= maxLen && i + L <= arcs.length; L++) if (forbidden.has(arcs.slice(i, i + L).join(','))) viol++;
+      const v = crit === 'time' ? r.time : r.len, bv = crit === 'time' ? best.time : best.len;
+      if (v < bv - 1e-6 * Math.max(1, bv)) faster++;
+      const sum = r.pieces.reduce((t, [e, a, b]) => t + Math.abs(b - a) * (crit === 'time' ? G.etime[e] : G.elen[e]), 0);
+      if (Math.abs(sum - v) > 1e-6 * Math.max(1, v)) pieceErr++;
+      const pts = [];
+      for (const [e, a, b] of r.pieces) { const before = pts.length; C.slicePiece(G, e, a, b, pts); if (before > 0 && Math.hypot(pts[before] - pts[before - 2], pts[before + 1] - pts[before - 1]) > 0.5) contErr++; }
+    }
+  }
+  console.log(`itinéraire alternatif : ${found} trouvés sur ${tried}, violations = ${viol}, enchaînements invalides = ${chain}, plus rapides que le meilleur = ${faster}, erreurs de reconstitution = ${pieceErr}, ruptures de tracé = ${contErr}`);
+}
 fs.writeFileSync(outPath, JSON.stringify(out));

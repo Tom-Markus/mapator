@@ -76,6 +76,12 @@ check('test des interdits : tout est bon' in inter, 'test du quartier fait main 
       'tout est bon' if 'test des interdits : tout est bon' in inter else (inter.strip().splitlines() or ['journal absent'])[-1])
 r = re.search(r"(\d+) trajets vérifiés contre scipy : (\d+) écarts", ref)
 check(bool(r) and int(r.group(2)) == 0, 'écarts contre scipy = 0', f"{r.group(2)} sur {r.group(1)}" if r else 'résultat absent du journal')
+iso = re.search(r"carte des temps : (\d+) points à moins de 30 min, écarts avec route\(\) = (\d+) ; (\d+) points au-delà, erreurs = (\d+)", core)
+check(bool(iso) and int(iso.group(1)) > 0 and iso.group(2) == '0' and iso.group(4) == '0', 'carte des temps = temps des trajets calculés',
+      (f"{iso.group(1)} points : écarts {iso.group(2)} ; {iso.group(3)} points au-delà de 30 min : erreurs {iso.group(4)}" if iso else 'résultat absent du journal'))
+alt = re.search(r"itinéraire alternatif : (\d+) trouvés sur (\d+), violations = (\d+), enchaînements invalides = (\d+), plus rapides que le meilleur = (\d+), erreurs de reconstitution = (\d+), ruptures de tracé = (\d+)", core)
+check(bool(alt) and all(x == '0' for x in alt.groups()[2:]), 'itinéraire alternatif : aucun interdit, jamais meilleur que le meilleur',
+      (f"{alt.group(1)} proposés sur {alt.group(2)} trajets ; violations {alt.group(3)}, enchaînements {alt.group(4)}, plus rapides {alt.group(5)}, reconstitution {alt.group(6)}, ruptures {alt.group(7)}" if alt else 'résultat absent du journal'))
 perf = re.search(r"moyenne \(temps\) : (.*)", core)
 
 out = [f"# Rapport de construction — {time.strftime('%Y-%m-%d %H:%M')}", '',

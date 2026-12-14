@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f3e9e4);--mute:light-dark(#5e5350,#b9aba4);--line:light-dark(#efc4b8,#3a2e29);--card:light-dark(#fff3ef,#251c18);--teal:light-dark(#0d7680,#4fb7c0);--claret:light-dark(#990f3d,#e2577f)}
+:root{color-scheme:light dark;--altc:light-dark(#8db9be,#3d7a80);--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f3e9e4);--mute:light-dark(#5e5350,#b9aba4);--line:light-dark(#efc4b8,#3a2e29);--card:light-dark(#fff3ef,#251c18);--teal:light-dark(#0d7680,#4fb7c0);--claret:light-dark(#990f3d,#e2577f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
@@ -23,6 +23,7 @@ button,input{font:inherit;color:inherit}
 <style>
 .app{display:grid;grid-template-columns:minmax(0,350px) minmax(0,1fr);height:100vh;height:100dvh;min-height:560px}
 .panel{overflow-y:auto;padding:22px 20px 28px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:20px}
+.panel>*{flex-shrink:0}
 .mapw{position:relative;overflow:hidden;background:var(--card)}
 @media(max-width:860px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:62vh auto;height:auto;min-height:0}.mapw{order:-1}.panel{border-right:0;overflow:visible}}
 header h1{font-size:clamp(28px,4vw,34px)}
@@ -34,6 +35,7 @@ header p{margin:8px 0 0;color:var(--mute);font-size:15px}
 <h1>Itinéraire le plus rapide</h1>
 <p>Bruxelles, Brabant wallon et Vlaams-Brabant. Touche la carte ou tape une commune pour placer le départ et l'arrivée.</p>
 </header>
+<div class="seg" role="group" aria-label="Mode"><button id="mr" aria-pressed="true">Itinéraire</button><button id="mi" aria-pressed="false">Carte des temps</button></div>
 
 <style>
 .pts{display:grid;gap:10px}
@@ -50,7 +52,7 @@ header p{margin:8px 0 0;color:var(--mute);font-size:15px}
 </style>
 <section class="pts" aria-label="Départ et arrivée">
 <div class="pt"><button class="pin a" id="pa" aria-pressed="true" title="Placer le départ sur la carte">A</button><input id="qa" list="lieux" placeholder="Départ : commune ou clic" autocomplete="off"><button class="btn" id="swap" title="Inverser départ et arrivée" aria-label="Inverser départ et arrivée">⇅</button><small id="sa"></small></div>
-<div class="pt"><button class="pin b" id="pb" aria-pressed="false" title="Placer l'arrivée sur la carte">B</button><input id="qb" list="lieux" placeholder="Arrivée : commune ou clic" autocomplete="off"><button class="btn" id="clear" title="Effacer les deux points">Effacer</button><small id="sb"></small></div>
+<div class="pt" id="rowb"><button class="pin b" id="pb" aria-pressed="false" title="Placer l'arrivée sur la carte">B</button><input id="qb" list="lieux" placeholder="Arrivée : commune ou clic" autocomplete="off"><button class="btn" id="clear" title="Effacer les deux points">Effacer</button><small id="sb"></small></div>
 <p class="hint" id="hint">Prochain clic sur la carte : départ (A).</p>
 <datalist id="lieux"></datalist>
 </section>
@@ -66,12 +68,19 @@ header p{margin:8px 0 0;color:var(--mute);font-size:15px}
 .bar i{display:block;height:10px;border-radius:5px;background:var(--claret);min-width:2px}
 .bar i.t{background:var(--teal)}
 .replay{margin-top:12px;width:100%}
+.alt{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;color:var(--mute)}
+.alt b{color:var(--ink);font-weight:600}
+.alt i{display:inline-block;width:18px;height:6px;border-radius:3px;background:var(--altc);vertical-align:middle;margin-right:6px}
+.leg{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:14px}
+.leg i{display:block;height:10px;border-radius:5px}
+.leg .km{color:var(--mute);font-variant-numeric:tabular-nums;text-align:right}
 </style>
 <section class="res" id="res" aria-live="polite">
 <div class="big" id="rbig">…</div>
 <div class="sub" id="rsub">Chargement du réseau routier.</div>
 <div class="stats" id="rstats"></div>
 <div class="bars" id="rbars"></div>
+<div class="alt" id="ralt" hidden><span id="raltt"></span><button class="btn" id="raltb">Prendre celui-ci</button></div>
 <button class="btn replay" id="replay" hidden>▶ Revoir la recherche</button>
 </section>
 
@@ -80,27 +89,36 @@ header p{margin:8px 0 0;color:var(--mute);font-size:15px}
 .seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
 .seg button{height:44px;border:0;background:none;cursor:pointer;font-size:15px;font-weight:500}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg3{grid-template-columns:repeat(3,1fr)}
+[hidden]{display:none!important}
 .opts label.lb{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .chk{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-size:15px}
 .chk input{width:22px;height:22px;accent-color:var(--claret)}
 </style>
 <section class="opts" aria-label="Options">
+<div id="optr" class="opts">
 <div><label class="lb" id="lc">Critère</label><div class="seg" role="group" aria-labelledby="lc"><button id="ct" aria-pressed="true">Le plus rapide</button><button id="cd" aria-pressed="false">Le plus court</button></div></div>
 <div><label class="lb" id="la">Algorithme</label><div class="seg" role="group" aria-labelledby="la"><button id="aa" aria-pressed="true">A*</button><button id="ad" aria-pressed="false">Dijkstra</button></div></div>
+<label class="chk"><input type="checkbox" id="race"> Course : A* contre Dijkstra en même temps</label>
+</div>
+<div id="opti" hidden><label class="lb" id="ll">Temps maximum depuis A</label><div class="seg seg3" role="group" aria-labelledby="ll"><button data-lim="12" aria-pressed="false">12 min</button><button data-lim="30" aria-pressed="true">30 min</button><button data-lim="60" aria-pressed="false">1 h</button></div></div>
 <label class="chk"><input type="checkbox" id="an" checked> Animer la recherche à chaque trajet</label>
-<label class="chk"><input type="checkbox" id="ex"> Laisser la zone explorée affichée</label>
+<label class="chk" id="exl"><input type="checkbox" id="ex"> Laisser la zone explorée affichée</label>
 </section>
 
 <style>
 .steps h2{font-size:20px;margin-bottom:10px}
 .steps ol{list-style:none;margin:0;padding:0;display:grid;gap:0}
-.steps li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
-.steps li span:last-child{color:var(--mute);font-size:14px;white-space:nowrap;text-align:right}
-.steps li.end{font-weight:600}
+.steps li{border-top:1px solid var(--line);font-size:15px}
+.stp{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:9px 0;border:0;background:none;text-align:left;cursor:pointer;line-height:1.35}
+.stp:hover span:nth-child(2){text-decoration:underline;text-decoration-color:var(--line)}
+.stp svg{width:30px;height:30px;color:var(--teal);overflow:visible}
+.stp span:last-child{color:var(--mute);font-size:14px;white-space:nowrap;text-align:right}
+.steps li.end .stp{font-weight:600}
 </style>
-<section class="steps">
+<section class="steps" id="stepsec">
 <h2>Feuille de route</h2>
-<ol id="steps"><li><span>Place A et B pour voir l'itinéraire.</span><span></span></li></ol>
+<ol id="steps"><li><div class="stp"><span></span><span>Place A et B pour voir l'itinéraire.</span><span></span></div></li></ol>
 </section>
 
 <style>
@@ -118,6 +136,8 @@ footer a{color:inherit}
 <p>A* examine toujours en premier le tronçon au plus petit <i>f</i>. <i>g</i> est le temps déjà roulé depuis A jusqu'au bout de ce tronçon ; <i>h</i> est la distance à vol d'oiseau de ce bout jusqu'à B, divisée par la vitesse maximale du réseau (<b id="gv">…</b> km/h). Comme <i>h</i> ne surestime jamais le temps restant, le premier chemin complet trouvé est le plus rapide possible. Dijkstra fait la même chose avec <i>h</i> = 0 : même résultat, beaucoup plus de tronçons examinés. L'animation montre ces tronçons dans l'ordre où la recherche les examine, puis le chemin retenu.</p>
 <p>Vitesse estimée = limitation inscrite dans OpenStreetMap (sinon la limite par défaut en Région bruxelloise, en Flandre ou en Wallonie) × un coefficient selon le type de route : 0,92 sur autoroute, 0,8 sur route principale, 0,7 en rue résidentielle, pour tenir compte des carrefours.</p>
 <p>Interdits respectés : sens uniques, interdictions de tourner d'OpenStreetMap (tourne-à-gauche interdit, obligation d'aller tout droit, y compris celles qui portent sur plusieurs tronçons) et potelets ou barrières fermées. Pour cela, la recherche avance tronçon par tronçon, dans un sens donné, plutôt que de carrefour en carrefour.</p>
+<p>Autre itinéraire : on rallonge artificiellement les tronçons du meilleur trajet (×1,4, puis ×2, puis ×4) et on relance A*. Le trajet trouvé n'est proposé que s'il partage au plus 70 % de sa longueur avec le meilleur et ne coûte pas plus de 35 % de plus ; ses temps affichés sont les vrais.</p>
+<p>Carte des temps : la même recherche, sans arrivée, s'arrête quand elle dépasse le temps choisi. Chaque bout de route est coloré selon le temps qu'il faut pour l'atteindre depuis A, en respectant les mêmes interdits.</p>
 <p>Limites : pas de trafic en temps réel, pas de temps perdu aux feux ni dans les virages, et un demi-tour à un carrefour ne coûte rien de plus. Le point touché est accroché à la route la plus proche (tracé exact d'OpenStreetMap), hors autoroute.</p>
 </details>
 <footer>Données © <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>, licence ODbL<span id="fdate"></span>. Calcul fait dans ton navigateur.</footer>
@@ -135,11 +155,19 @@ footer a{color:inherit}
 .load i{display:block;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
 .load i b{display:block;height:100%;width:0;background:var(--teal)}
 .load small{display:block;margin-top:8px;color:var(--mute);font-size:13px}
+.hud{position:absolute;top:12px;left:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;display:grid;gap:6px;min-width:min(250px,calc(100% - 90px));box-shadow:0 4px 18px rgba(0,0,0,.12)}
+.hud .r{display:grid;grid-template-columns:12px 64px minmax(0,1fr);gap:8px;align-items:center}
+.hud .r i{width:12px;height:12px;border-radius:50%}
+.hud b{font-variant-numeric:tabular-nums;font-weight:600}
+.hud small{color:var(--mute);font-size:13px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:8px;font-size:13px;font-weight:600;white-space:nowrap;transform:translate(-50%,calc(-100% - 14px))}
 .toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;max-width:90%;display:none}
 </style>
 <main class="mapw" id="mapw">
 <canvas id="cv" data-anim="done" tabindex="0" aria-label="Carte routière : touche pour placer un point, glisse pour déplacer, pince ou molette pour zoomer"></canvas>
 <div class="ctl"><button id="zi" aria-label="Zoomer">+</button><button id="zo" aria-label="Dézoomer">−</button><button id="zf" class="sm" aria-label="Ajuster la vue">Vue</button></div>
+<div class="hud" id="hud" hidden aria-live="off"></div>
+<div class="tip" id="tip" hidden></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="load" id="load"><div><p id="lt">Chargement du réseau routier…</p><i><b id="lbar"></b></i><small id="lsz">0 Mo</small></div></div>
 </main>
@@ -154,7 +182,8 @@ function parseGraph(rec) {
   const nxi = new Int32Array(N), nyi = new Int32Array(N), nx = new Float64Array(N), ny = new Float64Array(N);
   const eu = new Int32Array(E), ev = new Int32Array(E), ef = new Uint8Array(E), ec = new Uint8Array(E), el = new Int32Array(E);
   const etime = new Float64Array(E), elen = new Float64Array(E), eplen = new Float64Array(E);
-  const labels = [], places = [], bounds = [], pats = [];
+  const labels = [], places = [], bounds = [], pats = [], erb = new Uint8Array(E);
+  let hasRb = false;
   let P = 0;
   for (let i = 1; i < rec.length; i++) if (rec[i][0] === 'e') P += (rec[i].length - 8) / 2 + 2;
   const goff = new Int32Array(E + 1), gx = new Float32Array(P), gy = new Float32Array(P);
@@ -175,6 +204,7 @@ function parseGraph(rec) {
       ei++;
     } else if (k === 'n') { nxi[ni] = r[1]; nyi[ni] = r[2]; nx[ni] = r[1] / 10; ny[ni] = r[2] / 10; ni++; }
     else if (k === 's') labels.push(r[1]);
+    else if (k === 'o') { hasRb = true; for (let j = 1; j < r.length; j++) erb[r[j]] = 1; }
     else if (k === 'r') pats.push(r.slice(1).map(s => s >= 0 ? 2 * s : 2 * ~s + 1));
     else if (k === 'p') places.push({ name: r[1], x: r[2] / 10, y: r[3] / 10, rank: r[4], pop: r[5] });
     else if (k === 'b') {
@@ -185,6 +215,8 @@ function parseGraph(rec) {
   }
   goff[E] = p;
   if (ni !== N || ei !== E) throw new Error('Fichier de graphe incomplet');
+  // ancien fichier sans liste des rond-points : on se rabat sur le nom « rond-point » donné aux anneaux sans nom
+  if (!hasRb) for (let e = 0; e < E; e++) if (labels[el[e]] === 'rond-point') erb[e] = 1;
   // adjacence orientée (CSR) : arc positif = sens u→v, arc ~e = sens v→u
   const off = new Int32Array(N + 1);
   for (let e = 0; e < E; e++) { if (ef[e] & 1) off[eu[e] + 1]++; if (ef[e] & 2) off[ev[e] + 1]++; }
@@ -253,7 +285,7 @@ function parseGraph(rec) {
   const excOff = new Int32Array(S + 1), excY = new Int32Array(exc.length), excT = new Int32Array(exc.length);
   exc.forEach(([sid, y, t], i) => { excOff[sid + 1]++; excY[i] = y; excT[i] = t; });
   for (let i = 0; i < S; i++) excOff[i + 1] += excOff[i];
-  return { meta, N, E, S, nx, ny, eu, ev, ef, ec, el, etime, elen, eplen, goff, gx, gy, off, adjE, adjTo, labels, places, bounds, vmax,
+  return { meta, N, E, S, nx, ny, eu, ev, ef, ec, el, erb, etime, elen, eplen, goff, gx, gy, off, adjE, adjTo, labels, places, bounds, vmax,
     patterns: pats, arcOf, excOff, excY, excT };
 }
 
@@ -335,11 +367,13 @@ function ensureBuffers(G) {
 // A* (ou Dijkstra si algo === 'dijkstra') entre deux points accrochés sur des tronçons.
 // Un état de la recherche est un arc (tronçon dans un sens) ou un état intermédiaire d'une interdiction sur plusieurs
 // tronçons ; son coût g est le coût pour arriver au bout de cet arc. h se calcule au carrefour où l'arc arrive.
-function route(G, A, B, crit, algo) {
+// costOver (facultatif) : coûts par tronçon qui remplacent les vrais, tous ≥ aux vrais (itinéraire alternatif) ;
+// h reste alors une sous-estimation et le résultat est exact pour ces coûts-là.
+function route(G, A, B, crit, algo, costOver) {
   const t0 = performance.now();
   ensureBuffers(G);
   const { nx, ny, eu, ev, ef, off, adjE, adjTo, dist, pred, arcOf, excOff, excY, excT } = G;
-  const cost = crit === 'dist' ? G.elen : G.etime;
+  const cost = costOver || (crit === 'dist' ? G.elen : G.etime);
   // h = 0,99 × (distance à vol d'oiseau − 10 cm) / vitesse max : ne surestime jamais
   const hk = algo === 'dijkstra' ? 0 : (crit === 'dist' ? 0.99 : 0.99 / G.vmax);
   const bx = B.x, by = B.y;
@@ -423,6 +457,85 @@ function route(G, A, B, crit, algo) {
   return { found: true, cost: best, time, len, pieces, arcs, settled, ms, explored: list.slice(0, settled) };
 }
 
+// Carte des temps : Dijkstra depuis A sans arrivée, arrêté au-delà de « limit » secondes, mêmes règles que route().
+// entF[e] = heure (s) à laquelle on peut s'engager sur le tronçon e par u (sens u→v), entR[e] = par v (sens v→u).
+// Le temps pour atteindre le point situé à la fraction x du tronçon e est alors isoAt(G, I, e, x).
+function isochrone(G, A, limit) {
+  const t0 = performance.now();
+  ensureBuffers(G);
+  const { eu, ev, ef, off, adjE, dist, arcOf, excOff, excY, excT, E } = G, cost = G.etime;
+  const entF = new Float64Array(E).fill(Infinity), entR = new Float64Array(E).fill(Infinity);
+  dist.fill(Infinity);
+  let hK = G.hk, hN = G.hn, size = 0;
+  const push = (k, n) => {
+    if (size === hK.length) { const nk = new Float64Array(size * 2), nn = new Int32Array(size * 2); nk.set(hK); nn.set(hN); hK = G.hk = nk; hN = G.hn = nn; G.hg = new Float64Array(size * 2); }
+    let i = size++;
+    while (i > 0) { const p = (i - 1) >> 1; if (hK[p] <= k) break; hK[i] = hK[p]; hN[i] = hN[p]; i = p; }
+    hK[i] = k; hN[i] = n;
+  };
+  let popK = 0, popN = 0;
+  const pop = () => {
+    popK = hK[0]; popN = hN[0];
+    const k = hK[--size], n = hN[size];
+    let i = 0;
+    for (;;) { let c = 2 * i + 1; if (c >= size) break; if (c + 1 < size && hK[c + 1] < hK[c]) c++; if (hK[c] >= k) break; hK[i] = hK[c]; hN[i] = hN[c]; i = c; }
+    hK[i] = k; hN[i] = n;
+  };
+  const trans = (s, y) => { for (let q = excOff[s], q1 = excOff[s + 1]; q < q1; q++) if (excY[q] === y) return excT[q]; return y; };
+  const eA = A.e, cA = cost[eA];
+  if (ef[eA] & 1) { const s = 2 * eA, g = (1 - A.t) * cA; dist[s] = g; push(g, s); }
+  if (ef[eA] & 2) { const s = 2 * eA + 1, g = A.t * cA; dist[s] = g; push(g, s); }
+  let settled = 0;
+  while (size > 0) {
+    pop();
+    const s = popN, g = popK;
+    if (g > dist[s]) continue;
+    if (g > limit) break;
+    settled++;
+    const a = arcOf[s], n = (a & 1) ? eu[a >> 1] : ev[a >> 1];
+    for (let p = off[n]; p < off[n + 1]; p++) {
+      const sg = adjE[p], e = sg >= 0 ? sg : ~sg, y = sg >= 0 ? 2 * e : 2 * e + 1, t = trans(s, y);
+      if (t < 0) continue;
+      if (sg >= 0) { if (g < entF[e]) entF[e] = g; } else if (g < entR[e]) entR[e] = g;
+      const nd = g + cost[e];
+      if (nd < dist[t]) { dist[t] = nd; push(nd, t); }
+    }
+  }
+  return { A, limit, entF, entR, settled, ms: performance.now() - t0 };
+}
+function isoAt(G, I, e, x) {
+  const c = G.etime[e];
+  let T = Infinity;
+  if (G.ef[e] & 1) T = Math.min(T, I.entF[e] + x * c);
+  if (G.ef[e] & 2) T = Math.min(T, I.entR[e] + (1 - x) * c);
+  if (e === I.A.e) {
+    if ((G.ef[e] & 1) && x >= I.A.t) T = Math.min(T, (x - I.A.t) * c);
+    if ((G.ef[e] & 2) && x <= I.A.t) T = Math.min(T, (I.A.t - x) * c);
+  }
+  return T;
+}
+
+// Itinéraire alternatif : on rallonge le coût des tronçons du meilleur trajet (×1,4 puis ×2, ×4) et on relance A*.
+// Gardé seulement s'il partage au plus 70 % de sa longueur avec le meilleur et ne coûte pas plus de 35 % de plus.
+// Ses temps et longueurs sont les vrais (route() les recalcule sur etime/elen), il respecte les mêmes interdits.
+function alternative(G, A, B, crit, best) {
+  if (!best || !best.found) return null;
+  const base = crit === 'dist' ? G.elen : G.etime, on = new Uint8Array(G.E);
+  for (const [e] of best.pieces) on[e] = 1;
+  const val = r => crit === 'dist' ? r.len : r.time, bv = val(best);
+  for (const f of [1.4, 2, 4]) {
+    const c = Float64Array.from(base);
+    for (let e = 0; e < G.E; e++) if (on[e]) c[e] *= f;
+    const r = route(G, A, B, crit, 'astar', c);
+    if (!r.found) return null;
+    let shared = 0;
+    for (const [e, a, b] of r.pieces) if (on[e]) shared += Math.abs(b - a) * G.elen[e];
+    if (val(r) > bv * 1.35) return null;
+    if (shared <= 0.7 * r.len) { r.shared = shared; r.factor = f; return r; }
+  }
+  return null;
+}
+
 // points (x, y) d'un tronçon entre deux fractions de sa longueur (ordre inversé si a > b)
 function slicePiece(G, e, a, b, out) {
   const gx = G.gx, gy = G.gy, s0 = G.goff[e], s1 = G.goff[e + 1], L = G.eplen[e];
@@ -457,7 +570,9 @@ const fmtT = s => { if (s < 60) return Math.max(1, Math.round(s)) + ' s'; const 
 const CLASS_NAMES = ['autoroute', 'voie rapide', 'route principale', 'route secondaire', 'route tertiaire', 'route locale', 'rue', 'zone de rencontre', 'bretelle', 'bretelle'];
 let G = null, W = 0, H = 0, dpr = 1, dirty = true;
 const view = { cx: 0, cy: 0, s: 0.01, minS: 0.002 };
-const st = { A: null, B: null, next: 'A', crit: 'time', algo: 'astar', explored: false, anim: true, res: null, other: null, path: null, plen: 0, dragging: null };
+const st = { mode: 'route', isoLim: 30, race: false, A: null, B: null, next: 'A', crit: 'time', algo: 'astar', explored: false, anim: true,
+  res: null, main: null, other: null, alt: null, swapped: false, path: null, altPath: null, pts: null, cum: null, plen: 0, steps: null, focus: null, dragging: null };
+let ISO = null;
 const KEY = 'itin-brabant-v2';
 
 // ---------- palette (canvas)
@@ -467,13 +582,22 @@ function setPal() {
   pal = isDark() ? {
     out: '#151010', land: { bru: '#2c201c', vbr: '#231a17', wbr: '#261c18' }, border: '#e2577f',
     road: ['#f1e4dc', '#c9b6ac', '#a08d84', '#7d6c64', '#5e4f49', '#4b3f3a', '#40352f', '#3a302b', '#c9b6ac', '#7d6c64'],
-    route: '#4fb7c0', casing: '#0e0a09', a: '#4fb7c0', b: '#e2577f', ink: '#f3e9e4', halo: 'rgba(28,21,18,.85)', explored: 'rgba(226,87,127,.42)', front: '#ffb3c8', scale: '#f3e9e4'
+    route: '#4fb7c0', casing: '#0e0a09', a: '#4fb7c0', b: '#e2577f', ink: '#f3e9e4', halo: 'rgba(28,21,18,.85)', scale: '#f3e9e4',
+    runD: { base: 'rgba(226,87,127,.36)', trail: 'rgba(226,87,127,.8)', front: '#ffb3c8', glow: 'rgba(255,120,160,.95)' },
+    runA: { base: 'rgba(79,183,192,.36)', trail: 'rgba(79,183,192,.85)', front: '#c4fbff', glow: 'rgba(120,240,250,.95)' },
+    alt: '#3d7a80', glow: 'rgba(120,240,250,.9)', pill: '#251c18',
+    iso: ['#80ebf7', '#68d3df', '#4ebcc7', '#32a5b0', '#078e9a', '#007984'], isoFront: '#e6fdff'
   } : {
     out: '#f6cfc4', land: { bru: '#ffeae4', vbr: '#fff6f3', wbr: '#fff1ec' }, border: '#990f3d',
     road: ['#1a1817', '#4d4542', '#7a6e69', '#a2948e', '#ffffff', '#ffffff', '#ffffff', '#ffffff', '#4d4542', '#a2948e'],
-    route: '#0d7680', casing: '#ffffff', a: '#0d7680', b: '#990f3d', ink: '#1a1817', halo: 'rgba(255,246,243,.9)', explored: 'rgba(153,15,61,.45)', front: '#990f3d', scale: '#1a1817'
+    route: '#0d7680', casing: '#ffffff', a: '#0d7680', b: '#990f3d', ink: '#1a1817', halo: 'rgba(255,246,243,.9)', scale: '#1a1817',
+    runD: { base: 'rgba(153,15,61,.36)', trail: 'rgba(153,15,61,.75)', front: '#d6185a', glow: 'rgba(214,24,90,.9)' },
+    runA: { base: 'rgba(13,118,128,.38)', trail: 'rgba(13,118,128,.8)', front: '#0fb5c4', glow: 'rgba(15,181,196,.9)' },
+    alt: '#8db9be', glow: 'rgba(13,118,128,.85)', pill: '#fff6f3',
+    iso: ['#004b58', '#005e69', '#00707a', '#2f838c', '#52969e', '#71aab0'], isoFront: '#00c4d4'
   };
   dirty = true;
+  if (G) renderResult();
 }
 setPal();
 new MutationObserver(setPal).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -527,7 +651,7 @@ function buildRender() {
   }
   const regions = {};
   for (const b of G.bounds) { const p = regions[b.code] || (regions[b.code] = new Path2D()); p.moveTo(b.pts[0], b.pts[1]); for (let i = 2; i < b.pts.length; i += 2) p.lineTo(b.pts[i], b.pts[i + 1]); p.closePath(); }
-  RC = { cells: cells.filter(c => c.bb[0] <= c.bb[2]), regions, ext: [x0, y0, x1, y1] };
+  RC = { cells: cells.filter(c => c.bb[0] <= c.bb[2]), regions, ext: [x0, y0, x1, y1], x0, y0, cw, cell };
   view.minS = Math.min(0.004, 0.5 * Math.min((W || 600) / (x1 - x0), (H || 600) / (y1 - y0)));
 }
 function cellPath(c, k) {
@@ -546,8 +670,10 @@ const sx = x => (x - view.cx) * view.s + W / 2, sy = y => H / 2 - (y - view.cy) 
 const toWorld = (px, py) => ({ x: view.cx + (px - W / 2) / view.s, y: view.cy - (py - H / 2) / view.s });
 const labelW = new Map();
 
+const ease = t => t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
 function draw() {
   dirty = false;
+  const now = performance.now();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = pal.out; ctx.fillRect(0, 0, W, H);
   if (!G) return;
@@ -559,7 +685,10 @@ function draw() {
   for (const k in RC.regions) ctx.stroke(RC.regions[k]);
   ctx.globalAlpha = 1; ctx.setLineDash([]);
   const w0 = toWorld(0, H), w1 = toWorld(W, 0), m = 30 / s;
-  const vis = RC.cells.filter(c => c.bb[2] >= w0.x - m && c.bb[0] <= w1.x + m && c.bb[3] >= w0.y - m && c.bb[1] <= w1.y + m);
+  const inView = bb => bb[2] >= w0.x - m && bb[0] <= w1.x + m && bb[3] >= w0.y - m && bb[1] <= w1.y + m;
+  const vis = RC.cells.filter(c => inView(c.bb));
+  const iso = st.mode === 'iso';
+  if (iso) ctx.globalAlpha = 0.4;                 // carte des temps : le réseau passe au second plan
   for (const k of ORDER) {
     if (s < minScaleFor(k)) continue;
     const px = Math.min(16, Math.max(MIN_PX[k], WIDTH_M[k] * s));
@@ -570,19 +699,33 @@ function draw() {
     ctx.lineWidth = px / s; ctx.strokeStyle = pal.road[k];
     for (const c of vis) if (c.edges[k].length) ctx.stroke(cellPath(c, k));
   }
-  if (AN.list && (AN.running || st.explored) && !st.dragging) drawExplored(s);
-  const pathP = AN.running ? AN.pathP : 1;
-  if (st.path && pathP > 0) {
+  ctx.globalAlpha = 1;
+  if (iso) { if (ISO) drawIso(s, inView); }
+  else {
+    if (AN.runs.length && (AN.running || st.explored) && !st.dragging) for (const r of AN.runs) drawRun(r, s);
     const px = Math.max(5, Math.min(12, 20 * s));
-    ctx.globalAlpha = st.dragging ? 0.35 : 1;
-    if (pathP < 1) ctx.setLineDash([st.plen * pathP, st.plen * 2]);
-    ctx.lineWidth = (px + 4) / s; ctx.strokeStyle = pal.casing; ctx.stroke(st.path);
-    ctx.lineWidth = px / s; ctx.strokeStyle = pal.route; ctx.stroke(st.path);
-    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    if (st.altPath && !AN.running) {               // itinéraire alternatif, en retrait sous le principal
+      ctx.globalAlpha = st.dragging ? 0.25 : 1;
+      ctx.lineWidth = (px + 3) / s; ctx.strokeStyle = pal.casing; ctx.stroke(st.altPath);
+      ctx.lineWidth = (px - 1) / s; ctx.strokeStyle = pal.alt; ctx.stroke(st.altPath);
+      ctx.globalAlpha = 1;
+    }
+    const pathP = AN.running ? ease(AN.pathP) : 1;
+    if (st.path && pathP > 0) {
+      ctx.globalAlpha = st.dragging ? 0.35 : 1;
+      if (pathP < 1) ctx.setLineDash([st.plen * pathP, st.plen * 2]);
+      ctx.lineWidth = (px + 4) / s; ctx.strokeStyle = pal.casing; ctx.stroke(st.path);
+      if (pathP < 1) { ctx.shadowColor = pal.glow; ctx.shadowBlur = 14; }
+      ctx.lineWidth = px / s; ctx.strokeStyle = pal.route; ctx.stroke(st.path);
+      ctx.shadowBlur = 0; ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawLabels();
-  for (const k of ['A', 'B']) {
+  if (!iso && st.altPath && st.altMid && !AN.running && !st.dragging) drawPill(sx(st.altMid.x), sy(st.altMid.y), st.altLabel);
+  if (!iso && AN.running && AN.pathP > 0 && AN.pathP < 1 && st.pts) drawComet(ease(AN.pathP));
+  if (st.focus) drawFocus(now);
+  for (const k of iso ? ['A'] : ['A', 'B']) {
     const p = st[k]; if (!p) continue;
     const x = sx(p.x), y = sy(p.y);
     ctx.beginPath(); ctx.arc(x, y, 14, 0, 7); ctx.fillStyle = k === 'A' ? pal.a : pal.b; ctx.fill();
@@ -592,47 +735,229 @@ function draw() {
   }
   drawScale();
 }
+// point lumineux qui parcourt le trajet pendant qu'il se dessine
+function drawComet(p) {
+  const d = st.plen * p, cum = st.cum, pts = st.pts;
+  let lo = 0, hi = cum.length - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < d) lo = mid + 1; else hi = mid; }
+  const i = Math.max(1, lo), l = cum[i] - cum[i - 1], t = l > 0 ? (d - cum[i - 1]) / l : 0;
+  const x = sx(pts[2 * i - 2] + t * (pts[2 * i] - pts[2 * i - 2])), y = sy(pts[2 * i - 1] + t * (pts[2 * i + 1] - pts[2 * i - 1]));
+  ctx.save();
+  ctx.shadowColor = pal.glow; ctx.shadowBlur = 24; ctx.fillStyle = pal.route;
+  ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill();
+  ctx.shadowBlur = 0; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill();
+  ctx.restore();
+}
+// trois ondes autour d'une manœuvre choisie dans la feuille de route
+function drawFocus(now) {
+  const el = (now - st.focus.t0) / 1000;
+  if (el > 2.6) { st.focus = null; return; }
+  const x = sx(st.focus.x), y = sy(st.focus.y);
+  ctx.save(); ctx.strokeStyle = pal.route;
+  for (let k = 0; k < 3; k++) {
+    const ph = el - k * 0.4;
+    if (ph <= 0 || ph >= 1.4) continue;
+    ctx.globalAlpha = 1 - ph / 1.4; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 8 + ph * 34, 0, 7); ctx.stroke();
+  }
+  ctx.globalAlpha = 1; ctx.fillStyle = pal.route; ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = pal.casing; ctx.stroke();
+  ctx.restore();
+}
+function drawPill(x, y, text) {
+  ctx.font = '600 13px "Libre Franklin",system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(text).width + 18;
+  ctx.beginPath(); ctx.roundRect(x - w / 2, y - 13, w, 26, 13);
+  ctx.fillStyle = pal.pill; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = pal.alt; ctx.stroke();
+  ctx.fillStyle = pal.ink; ctx.fillText(text, x, y + 1);
+}
 // ---------- zone explorée : les tronçons dans l'ordre où la recherche les a examinés
 // Paquets de 1 500 tronçons gardés en Path2D (coordonnées du monde) : le dessin reste rapide pendant qu'on déplace la carte.
-const AN = { list: null, chunks: [], shown: 0, running: false, t0: 0, dur: 0, pathP: 1 };
-const CHUNK = 1500, PATH_MS = 900;
+// Effet « comète » : les plus anciens en retrait, une traîne plus vive, et le front lumineux.
+// En mode course, deux recherches (A* en bleu-vert, Dijkstra en bordeaux) avancent au même rythme : autant de tronçons par seconde.
+const AN = { runs: [], running: false, t0: 0, rate: 1, pathAt: 0, end: 0, pathP: 1, iso: null };
+const CHUNK = 1500, PATH_MS = 1300;
 function edgeTrace(p, st0) {
   const e = G.arcOf[st0] >> 1, a = G.goff[e], b = G.goff[e + 1];
   p.moveTo(G.gx[a], G.gy[a]); for (let q = a + 1; q < b; q++) p.lineTo(G.gx[q], G.gy[q]);
 }
-function drawExplored(s) {
-  const L = AN.list, n = AN.running ? AN.shown : L.length, full = Math.floor(n / CHUNK);
+function tracePath(L, i0, i1) { const p = new Path2D(); for (let i = i0; i < i1; i++) edgeTrace(p, L[i]); return p; }
+function drawRun(run, s) {
+  const L = run.list, n = AN.running ? run.shown : run.n, c = pal[run.col];
   const px = Math.max(1.2, Math.min(3.5, 7 * s));
-  ctx.lineWidth = px / s; ctx.strokeStyle = pal.explored;
-  for (let c = 0; c < full; c++) {
-    if (!AN.chunks[c]) { const p = new Path2D(); for (let i = c * CHUNK; i < (c + 1) * CHUNK; i++) edgeTrace(p, L[i]); AN.chunks[c] = p; }
-    ctx.stroke(AN.chunks[c]);
-  }
-  if (n > full * CHUNK) { const p = new Path2D(); for (let i = full * CHUNK; i < n; i++) edgeTrace(p, L[i]); ctx.stroke(p); }
-  if (AN.running && n < L.length) {                 // le front : les derniers tronçons examinés, plus vifs
-    const p = new Path2D(), f = Math.max(250, Math.round(L.length * 0.025));
-    for (let i = Math.max(0, n - f); i < n; i++) edgeTrace(p, L[i]);
-    ctx.lineWidth = (px + 1.2) / s; ctx.strokeStyle = pal.front; ctx.stroke(p);
-  }
+  const live = AN.running && n < run.n;
+  const front = live ? Math.max(250, Math.round(run.n * 0.025)) : 0, trail = live ? Math.max(1500, Math.round(run.n * 0.12)) : 0;
+  const bEnd = Math.max(0, n - trail), tEnd = Math.max(0, n - front), full = Math.floor(bEnd / CHUNK);
+  ctx.lineWidth = px / s; ctx.strokeStyle = c.base;
+  for (let k = 0; k < full; k++) { if (!run.chunks[k]) run.chunks[k] = tracePath(L, k * CHUNK, (k + 1) * CHUNK); ctx.stroke(run.chunks[k]); }
+  if (bEnd > full * CHUNK) ctx.stroke(tracePath(L, full * CHUNK, bEnd));
+  if (!live) return;
+  ctx.strokeStyle = c.trail; ctx.stroke(tracePath(L, bEnd, tEnd));
+  ctx.save();
+  ctx.shadowColor = c.glow; ctx.shadowBlur = 12; ctx.lineWidth = (px + 1.4) / s; ctx.strokeStyle = c.front;
+  ctx.stroke(tracePath(L, tEnd, n));
+  ctx.restore();
 }
-function startAnim() {
-  const r = st.res;
-  AN.chunks = [];
-  if (!r || !r.found) { AN.list = null; AN.running = false; cv.dataset.anim = 'done'; $('replay').hidden = true; return; }
-  AN.list = r.explored;
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function startAnim(force) {
+  const m = st.main;
+  AN.runs = []; AN.running = false; AN.pathP = 1; AN.iso = null;
+  if (!m || !m.found) { cv.dataset.anim = 'done'; $('replay').hidden = true; renderHud(); dirty = true; return; }
   $('replay').hidden = false;
-  if (!st.anim || matchMedia('(prefers-reduced-motion: reduce)').matches) { AN.running = false; cv.dataset.anim = 'done'; dirty = true; return; }
-  // 25 000 tronçons par seconde : Dijkstra, qui en examine plus, met visiblement plus longtemps qu'A*
-  AN.running = true; AN.t0 = performance.now(); AN.dur = Math.min(7000, Math.max(1500, AN.list.length / 25));
-  AN.shown = 0; AN.pathP = 0; cv.dataset.anim = 'run'; dirty = true;
+  const mk = (res, kind) => ({ list: res.explored, n: res.explored.length, chunks: [], shown: 0, kind, ms: res.ms, cost: res.cost,
+    col: st.race && kind === 'astar' ? 'runA' : 'runD' });
+  const o = st.other;
+  AN.runs = st.race && o && o.found ? [mk(st.algo === 'dijkstra' ? m : o, 'dijkstra'), mk(st.algo === 'astar' ? m : o, 'astar')] : [mk(m, st.algo)];
+  if ((!st.anim && !force) || reduced()) { cv.dataset.anim = 'done'; renderHud(); dirty = true; return; }
+  const maxN = Math.max(...AN.runs.map(r => r.n));
+  // 25 000 tronçons par seconde (20 000 en course) : Dijkstra, qui en examine plus, met visiblement plus longtemps qu'A*
+  const dur = st.race ? Math.min(9000, Math.max(3000, maxN / 20)) : Math.min(7000, Math.max(1500, maxN / 25));
+  AN.rate = maxN / dur;
+  AN.pathAt = Math.min(...AN.runs.map(r => r.n / AN.rate));   // le chemin apparaît dès que le premier a fini
+  AN.end = Math.max(dur, AN.pathAt + PATH_MS);
+  AN.running = true; AN.t0 = performance.now(); AN.pathP = 0; cv.dataset.anim = 'run'; renderHud(); dirty = true;
 }
 function stepAnim(now) {
+  if (AN.iso && AN.iso.running) {
+    const p = Math.min(1, (now - AN.iso.t0) / AN.iso.dur);
+    AN.iso.thr = ISO.lim * p;
+    if (p >= 1) { AN.iso.running = false; cv.dataset.anim = 'done'; }
+    dirty = true;
+  }
+  if (st.focus) dirty = true;
   if (!AN.running) return;
   const el = now - AN.t0;
-  AN.shown = Math.min(AN.list.length, Math.floor(AN.list.length * el / AN.dur));
-  AN.pathP = el <= AN.dur ? 0 : Math.min(1, (el - AN.dur) / PATH_MS);
-  if (AN.pathP >= 1) { AN.running = false; cv.dataset.anim = 'done'; }
+  for (const r of AN.runs) r.shown = Math.min(r.n, Math.floor(el * AN.rate));
+  AN.pathP = el <= AN.pathAt ? 0 : Math.min(1, (el - AN.pathAt) / PATH_MS);
+  if (el >= AN.end) { AN.running = false; AN.pathP = 1; cv.dataset.anim = 'done'; }
+  renderHud();
   dirty = true;
+}
+let hudHtml = '';
+function renderHud() {
+  const h = $('hud');
+  if (!st.race || AN.runs.length < 2 || st.mode !== 'route') { h.hidden = true; hudHtml = ''; return; }
+  const [d, a] = AN.runs, cnt = r => AN.running ? r.shown : r.n, done = AN.runs.every(r => cnt(r) >= r.n);
+  const row = (r, name, col) => '<div class="r"><i style="background:' + col + '"></i><b>' + name + '</b><span><b>' + nf.format(cnt(r)) + '</b> tronçons' + (cnt(r) >= r.n ? ' ✓' : '') + '</span></div>';
+  const same = Math.abs(a.cost - d.cost) <= 1e-6 * Math.max(1, a.cost);
+  const foot = done ? '<small>' + (same ? 'Même trajet trouvé. ' : '') + 'A* a examiné ' + (d.n / Math.max(1, a.n)).toLocaleString('fr-BE', { maximumFractionDigits: 1 }) +
+    ' fois moins de tronçons (calcul : ' + Math.max(1, Math.round(a.ms)) + ' ms contre ' + Math.max(1, Math.round(d.ms)) + ' ms).</small>'
+    : '<small>Course en cours : même vitesse d\'animation pour les deux.</small>';
+  const html = row(a, 'A*', pal.a) + row(d, 'Dijkstra', pal.b) + foot;
+  if (html !== hudHtml) { h.innerHTML = hudHtml = html; }
+  h.hidden = false;
+}
+
+// ---------- carte des temps (isochrones)
+// Chaque bout de tronçon atteint en moins du temps choisi est découpé exactement aux limites des 6 bandes de couleur
+// (le temps varie linéairement le long d'un tronçon, sauf au point où les deux sens se rejoignent, qu'on ajoute).
+function computeIso(refit) {
+  ISO = null; AN.iso = null;
+  if (!st.A) { renderResult(); cv.dataset.anim = 'done'; dirty = true; return; }
+  const lim = st.isoLim * 60, I = isochrone(G, st.A, lim), step = lim / 6, A = st.A;
+  let cap = 1 << 16, n = 0, X0 = new Float32Array(cap), Y0 = new Float32Array(cap), X1 = new Float32Array(cap), Y1 = new Float32Array(cap), T = new Float32Array(cap), BD = new Uint8Array(cap);
+  const km = new Float64Array(6), bb = [Infinity, Infinity, -Infinity, -Infinity];
+  const emit = (ax, ay, bx, by, t, band) => {
+    if (n === cap) {
+      cap *= 2;
+      const g = (o, C) => { const z = new C(cap); z.set(o); return z; };
+      X0 = g(X0, Float32Array); Y0 = g(Y0, Float32Array); X1 = g(X1, Float32Array); Y1 = g(Y1, Float32Array); T = g(T, Float32Array); BD = g(BD, Uint8Array);
+    }
+    X0[n] = ax; Y0[n] = ay; X1[n] = bx; Y1[n] = by; T[n] = t; BD[n] = band; n++;
+    if (ax < bb[0]) bb[0] = ax; if (ax > bb[2]) bb[2] = ax; if (ay < bb[1]) bb[1] = ay; if (ay > bb[3]) bb[3] = ay;
+  };
+  const gx = G.gx, gy = G.gy;
+  for (let e = 0; e < G.E; e++) {
+    const fF = I.entF[e], fR = I.entR[e];
+    if (!(fF <= lim) && !(fR <= lim) && e !== A.e) continue;
+    const c = G.etime[e], L = G.eplen[e], sp = [];
+    if (fF < Infinity && fR < Infinity && c > 0) { const xk = (fR + c - fF) / (2 * c); if (xk > 0 && xk < 1) sp.push(xk); }
+    if (e === A.e) sp.push(A.t);
+    let acc = 0;
+    for (let q = G.goff[e]; q < G.goff[e + 1] - 1; q++) {
+      const ax = gx[q], ay = gy[q], bx = gx[q + 1], by = gy[q + 1], l = Math.hypot(bx - ax, by - ay);
+      const f0 = L > 0 ? Math.min(1, acc / L) : 0; acc += l;
+      const f1 = L > 0 ? Math.min(1, acc / L) : 1;
+      if (!(f1 > f0)) continue;
+      const xs = [f0];
+      for (const x of sp) if (x > f0 && x < f1) xs.push(x);
+      xs.push(f1); xs.sort((u, v) => u - v);
+      for (let k = 0; k < xs.length - 1; k++) {
+        const xa = xs[k], xb = xs[k + 1], Ta = isoAt(G, I, e, xa), Tb = isoAt(G, I, e, xb);
+        if (!(Ta < Infinity && Tb < Infinity) || (Ta > lim && Tb > lim)) continue;
+        const cuts = [xa], lo = Math.min(Ta, Tb), hi = Math.max(Ta, Tb);
+        for (let b = 1; b <= 6; b++) { const t = b * step; if (t > lo && t < hi) cuts.push(xa + (t - Ta) / (Tb - Ta) * (xb - xa)); }
+        cuts.push(xb); cuts.sort((u, v) => u - v);
+        for (let j = 0; j < cuts.length - 1; j++) {
+          const xc = cuts[j], xd = cuts[j + 1];
+          if (!(xd > xc)) continue;
+          const tm = Ta + ((xc + xd) / 2 - xa) / (xb - xa) * (Tb - Ta);
+          if (tm > lim) continue;
+          const band = Math.min(5, Math.floor(tm / step)), u0 = (xc - f0) / (f1 - f0), u1 = (xd - f0) / (f1 - f0);
+          emit(ax + u0 * (bx - ax), ay + u0 * (by - ay), ax + u1 * (bx - ax), ay + u1 * (by - ay), tm, band);
+          km[band] += (xd - xc) * G.elen[e];
+        }
+      }
+    }
+  }
+  // ordre d'apparition : tri par paquets de temps (600 paquets, 100 par bande) puis morceaux de 4 000 bouts d'une même bande
+  const NB = 600, cnt = new Int32Array(NB + 1), bk = new Int32Array(n);
+  for (let i = 0; i < n; i++) { bk[i] = Math.min(NB - 1, Math.floor(T[i] / lim * NB)); cnt[bk[i] + 1]++; }
+  for (let k = 0; k < NB; k++) cnt[k + 1] += cnt[k];
+  const order = new Uint32Array(n), fill = cnt.slice(0, NB);
+  for (let i = 0; i < n; i++) order[fill[bk[i]]++] = i;
+  const chunks = [];
+  for (let k = 0; k < n;) {
+    const band = BD[order[k]], i0 = k, lo = bk[order[k]] * lim / NB;
+    let tMax = 0;
+    while (k < n && k - i0 < 4000 && BD[order[k]] === band) { tMax = Math.max(tMax, T[order[k]]); k++; }
+    chunks.push({ band, i0, i1: k, lo, tMax, path: null });
+  }
+  ISO = { lim, I, n, X0, Y0, X1, Y1, T, BD, order, chunks, km, bb, cells: null, settled: I.settled, ms: I.ms };
+  if (refit && n) fit(bb[0], bb[1], bb[2], bb[3], 0.06);
+  renderResult();
+  startIsoAnim(false);
+}
+function startIsoAnim(force) {
+  AN.runs = []; AN.running = false; renderHud();
+  if (!ISO || ((!st.anim && !force) || reduced())) { AN.iso = null; cv.dataset.anim = 'done'; dirty = true; return; }
+  AN.iso = { t0: performance.now(), dur: 2800, running: true, thr: 0 }; cv.dataset.anim = 'run'; dirty = true;
+}
+function isoSegs(p, i0, i1, test) {
+  const { order, X0, Y0, X1, Y1, T } = ISO;
+  for (let k = i0; k < i1; k++) { const i = order[k]; if (!test || test(T[i])) { p.moveTo(X0[i], Y0[i]); p.lineTo(X1[i], Y1[i]); } }
+}
+function isoCells() {
+  // rendu fixe : une Path2D par case de 2 km et par bande, les bouts qui se suivent sont reliés
+  const { n, X0, Y0, X1, Y1, BD: BDn } = ISO, map = new Map();
+  for (let i = 0; i < n; i++) {
+    const cx = Math.max(0, Math.floor((X0[i] - RC.x0) / RC.cell)), cy = Math.max(0, Math.floor((Y0[i] - RC.y0) / RC.cell));
+    const key = (cy * RC.cw + cx) * 6 + BDn[i];
+    let o = map.get(key);
+    if (!o) { o = { band: BDn[i], path: new Path2D(), bb: [Infinity, Infinity, -Infinity, -Infinity], lx: NaN, ly: NaN }; map.set(key, o); }
+    if (o.lx !== X0[i] || o.ly !== Y0[i]) o.path.moveTo(X0[i], Y0[i]);
+    o.path.lineTo(X1[i], Y1[i]); o.lx = X1[i]; o.ly = Y1[i];
+    const b = o.bb;
+    for (const [x, y] of [[X0[i], Y0[i]], [X1[i], Y1[i]]]) { if (x < b[0]) b[0] = x; if (x > b[2]) b[2] = x; if (y < b[1]) b[1] = y; if (y > b[3]) b[3] = y; }
+  }
+  ISO.cells = [...map.values()].sort((p, q) => q.band - p.band);   // les bandes proches de A par-dessus
+}
+function drawIso(s, inView) {
+  const px = Math.max(1.6, Math.min(7, 11 * s));
+  ctx.lineWidth = px / s;
+  if (AN.iso && AN.iso.running) {
+    const thr = AN.iso.thr, wf = ISO.lim * 0.035, f = new Path2D();
+    for (const c of ISO.chunks) {
+      if (c.lo > thr) break;
+      ctx.strokeStyle = pal.iso[c.band];
+      if (c.tMax <= thr) { if (!c.path) { c.path = new Path2D(); isoSegs(c.path, c.i0, c.i1); } ctx.stroke(c.path); }
+      else { const p = new Path2D(); isoSegs(p, c.i0, c.i1, t => t <= thr); ctx.stroke(p); }
+      if (c.tMax > thr - wf) isoSegs(f, c.i0, c.i1, t => t <= thr && t > thr - wf);
+    }
+    ctx.save(); ctx.shadowColor = pal.isoFront; ctx.shadowBlur = 10; ctx.strokeStyle = pal.isoFront; ctx.lineWidth = (px + 1) / s; ctx.stroke(f); ctx.restore();
+    return;
+  }
+  if (!ISO.cells) isoCells();
+  for (const c of ISO.cells) if (inView(c.bb)) { ctx.strokeStyle = pal.iso[c.band]; ctx.stroke(c.path); }
 }
 function drawLabels() {
   const s = view.s, boxes = [];
@@ -677,7 +1002,8 @@ function fit(x0, y0, x1, y1, pad = 0.12) {
   view.cx = (x0 + x1) / 2; view.cy = (y0 + y1) / 2; dirty = true;
 }
 function fitAll() {
-  if (st.A && st.B && st.path) { fit(st.bb[0], st.bb[1], st.bb[2], st.bb[3], 0.18); return; }
+  if (st.mode === 'iso' && ISO && ISO.n) { fit(ISO.bb[0], ISO.bb[1], ISO.bb[2], ISO.bb[3], 0.06); return; }
+  if (st.mode === 'route' && st.A && st.B && st.path) { fit(st.bb[0], st.bb[1], st.bb[2], st.bb[3], 0.18); return; }
   fit(...RC.ext, 0.03);
 }
 function zoomAt(px, py, f) {
@@ -707,8 +1033,8 @@ function place(k, x, y, label) {
 }
 function tap(px, py) {
   if (!G) return;
-  const w = toWorld(px, py), k = st.next;
-  if (place(k, w.x, w.y)) { if (k === 'A') setNext('B'); compute(); save(); }
+  const w = toWorld(px, py), k = st.mode === 'iso' ? 'A' : st.next;
+  if (place(k, w.x, w.y)) { if (k === 'A' && st.mode === 'route') setNext('B'); compute(); save(); }
 }
 function findPlace(q) {
   q = q.trim().toLowerCase(); if (!q) return null;
@@ -720,7 +1046,7 @@ for (const k of ['A', 'B']) {
     if (!G) return;
     const p = findPlace(inp.value);
     if (!p) { toast('Commune introuvable : essaie un autre nom ou touche la carte.'); return; }
-    if (place(k, p.x, p.y, p.name)) { if (k === 'A' && !st.B) setNext('B'); compute(true); save(); }
+    if (place(k, p.x, p.y, p.name)) { if (k === 'A' && !st.B && st.mode === 'route') setNext('B'); compute(true); save(); }
   });
   inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') inp.dispatchEvent(new Event('change')); });
 }
@@ -731,7 +1057,7 @@ $('swap').onclick = () => {
   const a = $('qa').value; $('qa').value = $('qb').value; $('qb').value = a;
   showPoint('A'); showPoint('B'); compute(); save();
 };
-$('clear').onclick = () => { st.A = st.B = st.res = st.path = null; $('qa').value = $('qb').value = ''; showPoint('A'); showPoint('B'); setNext('A'); renderResult(); startAnim(); dirty = true; save(); };
+$('clear').onclick = () => { st.A = st.B = null; $('qa').value = $('qb').value = ''; showPoint('A'); showPoint('B'); setNext('A'); compute(); save(); };
 const seg = (a, b, key, va, vb) => {
   const set = v => { st[key] = v; $(a).setAttribute('aria-pressed', v === va); $(b).setAttribute('aria-pressed', v === vb); };
   $(a).onclick = () => { set(va); compute(); save(); }; $(b).onclick = () => { set(vb); compute(); save(); };
@@ -739,82 +1065,296 @@ const seg = (a, b, key, va, vb) => {
 };
 const setCrit = seg('ct', 'cd', 'crit', 'time', 'dist'), setAlgo = seg('aa', 'ad', 'algo', 'astar', 'dijkstra');
 $('ex').onchange = () => { st.explored = $('ex').checked; dirty = true; save(); };
-$('an').onchange = () => { st.anim = $('an').checked; if (!st.anim && AN.running) { AN.running = false; cv.dataset.anim = 'done'; dirty = true; } save(); };
-$('replay').onclick = () => { if (!st.res || !st.res.found) return; const keep = st.anim; st.anim = true; startAnim(); st.anim = keep; };
+$('an').onchange = () => {
+  st.anim = $('an').checked;
+  if (!st.anim) { AN.running = false; AN.pathP = 1; if (AN.iso) AN.iso.running = false; cv.dataset.anim = 'done'; renderHud(); dirty = true; }
+  save();
+};
+$('race').onchange = () => { st.race = $('race').checked; compute(); save(); };
+$('replay').onclick = () => st.mode === 'iso' ? startIsoAnim(true) : startAnim(true);
+function setMode(m) {
+  st.mode = m;
+  $('mr').setAttribute('aria-pressed', m === 'route'); $('mi').setAttribute('aria-pressed', m === 'iso');
+  for (const id of ['rowb', 'optr', 'stepsec', 'exl']) $(id).hidden = m === 'iso';
+  $('opti').hidden = m !== 'iso'; $('tip').hidden = true;
+  if (m === 'iso') {
+    st.next = 'A'; $('pa').setAttribute('aria-pressed', true); $('pb').setAttribute('aria-pressed', false);
+    $('hint').textContent = 'Touche la carte pour choisir le départ (A) : les couleurs montrent le temps pour aller partout ailleurs.';
+  } else setNext(st.A ? 'B' : 'A');
+}
+$('mr').onclick = () => { if (st.mode === 'route') return; setMode('route'); compute(true); save(); };
+$('mi').onclick = () => { if (st.mode === 'iso') return; setMode('iso'); compute(true); save(); };
+function setLim(v) { st.isoLim = v; for (const b of document.querySelectorAll('[data-lim]')) b.setAttribute('aria-pressed', +b.dataset.lim === v); }
+for (const b of document.querySelectorAll('[data-lim]')) b.onclick = () => { setLim(+b.dataset.lim); compute(true); save(); };
+$('raltb').onclick = () => {
+  if (!st.alt) return;
+  [st.res, st.alt] = [st.alt, st.res]; st.swapped = !st.swapped; st.focus = null;
+  setPaths(); renderResult(); dirty = true;
+};
+$('steps').onclick = ev => {
+  const b = ev.target.closest('.stp');
+  if (!b || !st.steps || b.dataset.k === undefined) return;
+  const x = st.steps[+b.dataset.k];
+  view.cx = x.x; view.cy = x.y; view.s = Math.min(6, Math.max(view.s, 0.35));
+  st.focus = { x: x.x, y: x.y, t0: performance.now() }; dirty = true;
+  if (matchMedia('(max-width: 860px)').matches) mapw.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+};
 let toastT;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 3200); }
 
 // ---------- calcul
 let cmpT;
+function polyOf(r) { const pts = []; for (const [e, a, b] of r.pieces) slicePiece(G, e, a, b, pts); return pts; }
+function setPaths() {
+  st.path = st.altPath = st.pts = st.cum = st.altMid = null;
+  const r = st.res;
+  if (!r || !r.found) return;
+  const pts = polyOf(r), np = pts.length / 2, cum = new Float64Array(np), path = new Path2D();
+  const bb = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < np; i++) {
+    const x = pts[2 * i], y = pts[2 * i + 1];
+    if (i === 0) path.moveTo(x, y); else { path.lineTo(x, y); cum[i] = cum[i - 1] + Math.hypot(x - pts[2 * i - 2], y - pts[2 * i - 1]); }
+    if (x < bb[0]) bb[0] = x; if (y < bb[1]) bb[1] = y; if (x > bb[2]) bb[2] = x; if (y > bb[3]) bb[3] = y;
+  }
+  st.path = path; st.pts = pts; st.cum = cum; st.plen = cum[np - 1]; st.bb = bb;
+  const o = st.alt;
+  if (!o || !o.found) return;
+  const q = polyOf(o), ap = new Path2D();
+  ap.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) ap.lineTo(q[i], q[i + 1]);
+  st.altPath = ap;
+  // étiquette posée au milieu de la partie qui diffère du trajet principal
+  const on = new Uint8Array(G.E);
+  for (const [e] of r.pieces) on[e] = 1;
+  let tot = 0, acc = 0;
+  for (const [e, a, b] of o.pieces) if (!on[e]) tot += Math.abs(b - a) * G.eplen[e];
+  for (const [e, a, b] of o.pieces) {
+    if (on[e]) continue;
+    const l = Math.abs(b - a) * G.eplen[e];
+    if (acc + l >= tot / 2) { const f = a + (b - a) * (l > 0 ? (tot / 2 - acc) / l : 0), z = []; slicePiece(G, e, f, f, z); st.altMid = { x: z[0], y: z[1] }; break; }
+    acc += l;
+  }
+  const fast = st.crit === 'time', d = fast ? o.time - r.time : o.len - r.len;
+  st.altLabel = (d >= 0 ? '+' : '−') + (fast ? fmtT(Math.abs(d)) : fmtD(Math.abs(d)));
+}
 function compute(refit) {
   clearTimeout(cmpT);
-  st.other = null;
-  if (!st.A || !st.B) { st.res = st.path = null; renderResult(); startAnim(); dirty = true; return; }
-  const r = route(G, st.A, st.B, st.crit, st.algo);
-  st.res = r; st.path = null;
-  if (r.found) {
-    const pts = [], path = new Path2D();
-    for (const [e, a, b] of r.pieces) slicePiece(G, e, a, b, pts);
-    let bb = [Infinity, Infinity, -Infinity, -Infinity], plen = 0;
-    for (let i = 0; i < pts.length; i += 2) {
-      if (i === 0) path.moveTo(pts[0], pts[1]); else { path.lineTo(pts[i], pts[i + 1]); plen += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]); }
-      bb = [Math.min(bb[0], pts[i]), Math.min(bb[1], pts[i + 1]), Math.max(bb[2], pts[i]), Math.max(bb[3], pts[i + 1])];
-    }
-    st.path = path; st.bb = bb; st.plen = plen;
-    if (refit) fitAll();
-  }
+  st.other = st.alt = st.steps = st.focus = null; st.swapped = false;
+  if (st.mode === 'iso') { st.res = st.main = null; setPaths(); computeIso(refit); return; }
+  ISO = null; AN.iso = null;
+  if (!st.A || !st.B) { st.res = st.main = null; setPaths(); renderResult(); startAnim(); dirty = true; return; }
+  const r = route(G, st.A, st.B, st.crit, st.algo), otherAlgo = st.algo === 'astar' ? 'dijkstra' : 'astar';
+  st.res = st.main = r;
+  if (st.race && r.found) st.other = route(G, st.A, st.B, st.crit, otherAlgo);
+  setPaths();
+  if (r.found && refit) fitAll();
   renderResult();
   startAnim();
   dirty = true;
+  // ensuite, sans bloquer l'affichage : l'autre algorithme (comparaison) et l'itinéraire alternatif
   cmpT = setTimeout(() => {
-    if (!st.res || !st.res.found) return;
-    st.other = route(G, st.A, st.B, st.crit, st.algo === 'astar' ? 'dijkstra' : 'astar');
-    renderResult();
-  }, 60);
+    if (st.main !== r || !r.found) return;
+    if (!st.other) st.other = route(G, st.A, st.B, st.crit, otherAlgo);
+    st.alt = alternative(G, st.A, st.B, st.crit, r);
+    setPaths(); renderResult(); dirty = true;
+  }, 80);
+}
+
+// ---------- feuille de route : consignes de navigation
+const nameOf = e => { const n = G.labels[G.el[e]]; return n && n !== 'rond-point' ? n : ''; };
+const onto = e => { const n = nameOf(e); return n ? ' sur ' + n : ''; };
+const baseName = e => nameOf(e).replace(/ \([^)]*\)$/, '');      // « Boulevard de l'Europe (N238) » = « Boulevard de l'Europe »
+const ORD = k => k === 1 ? '1re' : k + 'e';
+const COMPASS = ["l'est", 'le nord-est', 'le nord', 'le nord-ouest', "l'ouest", 'le sud-ouest', 'le sud', 'le sud-est'];
+// direction de la marche sur l'arc a (angle en radians, x vers l'est, y vers le nord), mesurée sur ~20 m
+// au départ de l'arc (atEnd = false) ou à son arrivée (atEnd = true)
+function arcBearing(a, atEnd) {
+  const e = a >> 1, s0 = G.goff[e], s1 = G.goff[e + 1] - 1, rev = a & 1, cnt = s1 - s0 + 1;
+  const P = k => rev ? s1 - k : s0 + k, gx = G.gx, gy = G.gy;
+  let q0, q1;
+  if (atEnd) { q1 = P(cnt - 1); q0 = P(0); for (let k = cnt - 2; k >= 0; k--) { q0 = P(k); if (Math.hypot(gx[q1] - gx[q0], gy[q1] - gy[q0]) >= 20) break; } }
+  else { q0 = P(0); q1 = P(cnt - 1); for (let k = 1; k < cnt; k++) { q1 = P(k); if (Math.hypot(gx[q1] - gx[q0], gy[q1] - gy[q0]) >= 20) break; } }
+  return Math.atan2(gy[q1] - gy[q0], gx[q1] - gx[q0]);
+}
+// angle du virage en degrés : positif = à gauche, négatif = à droite
+function turnDeg(a0, a1) {
+  let d = (arcBearing(a1, false) - arcBearing(a0, true)) * 180 / Math.PI;
+  while (d > 180) d -= 360;
+  while (d <= -180) d += 360;
+  return d;
+}
+function turnText(d) {
+  const ad = Math.abs(d), side = d > 0 ? 'gauche' : 'droite';
+  if (ad < 20) return 'Continue tout droit';
+  if (ad < 45) return 'Prends légèrement à ' + side;
+  if (ad < 135) return 'Tourne à ' + side;
+  if (ad < 165) return 'Tourne franchement à ' + side;
+  return 'Fais demi-tour';
+}
+function buildSteps(r) {
+  const P = r.pieces, arcs = r.arcs, n = P.length;
+  const head = a => (a & 1) ? G.eu[a >> 1] : G.ev[a >> 1];
+  const isLink = c => c === 8 || c === 9;
+  const toward = i => { for (let k = i; k < Math.min(n, i + 30); k++) { const e = P[k][0]; if (!isLink(G.ec[e]) && nameOf(e)) return ' vers ' + nameOf(e); } return ''; };
+  // direction de départ : du point A vers le premier point du tracé à plus de 20 m
+  const pts = st.pts;
+  let j = 2; while (j < pts.length - 2 && Math.hypot(pts[j] - pts[0], pts[j + 1] - pts[1]) < 20) j += 2;
+  const b0 = Math.atan2(pts[j + 1] - pts[1], pts[j] - pts[0]) * 180 / Math.PI;
+  const steps = [];
+  let cur = { kind: 'depart', txt: 'Pars vers ' + COMPASS[((Math.round(b0 / 45) % 8) + 8) % 8] + onto(P[0][0]), x: 0, y: 0, len: 0, time: 0 };
+  steps.push(cur);
+  const add = i => { const f = Math.abs(P[i][2] - P[i][1]); cur.len += f * G.elen[P[i][0]]; cur.time += f * G.etime[P[i][0]]; };
+  add(0);
+  let lastMw = '';          // autoroute quittée par une bretelle (pour ne pas annoncer « sortie » puis « rejoins » la même)
+  for (let i = 0; i < n - 1;) {
+    const a0 = arcs[i], a1 = arcs[i + 1], e0 = a0 >> 1, e1 = a1 >> 1, node = head(a0);
+    const push = o => { o.x = G.nx[node]; o.y = G.ny[node]; o.len = 0; o.time = 0; steps.push(o); cur = o; };
+    if (a1 === (a0 ^ 1)) { push({ kind: 'uturn', ang: 180, txt: 'Fais demi-tour' + onto(e1), road: onto(e1) }); add(i + 1); i++; continue; }
+    const d = turnDeg(a0, a1);
+    if (G.erb[e1] && !G.erb[e0]) {
+      // rond-point : on compte les sorties (carrefours de l'anneau d'où part une route) jusqu'à celle qu'on prend
+      let k = i + 1;
+      while (k < n && G.erb[P[k][0]]) k++;
+      if (k >= n) { push({ kind: 'rb', ang: d, txt: 'Entre dans le rond-point' }); for (let q = i + 1; q < n; q++) add(q); break; }
+      let exits = 0;
+      for (let q = i + 1; q < k; q++) {
+        const m = head(arcs[q]);
+        for (let p = G.off[m]; p < G.off[m + 1]; p++) { const sg = G.adjE[p]; if (!G.erb[sg >= 0 ? sg : ~sg]) { exits++; break; } }
+      }
+      exits = Math.max(1, exits);
+      push({ kind: 'rb', exit: exits, ang: turnDeg(a0, arcs[k]), txt: 'Au rond-point, prends la ' + ORD(exits) + ' sortie' + (onto(P[k][0]) || toward(k)) });
+      for (let q = i + 1; q <= k; q++) add(q);
+      i = k; continue;
+    }
+    const c0 = G.ec[e0], c1 = G.ec[e1], same = baseName(e0) === baseName(e1), ad = Math.abs(d);
+    if (c0 === 0 && isLink(c1)) lastMw = nameOf(e0); else if (!isLink(c0) && c0 !== 0) lastMw = '';
+    let opts = G.off[node + 1] - G.off[node];
+    for (let p = G.off[node]; p < G.off[node + 1]; p++) { const sg = G.adjE[p]; if ((sg >= 0 ? 2 * sg : 2 * ~sg + 1) === (a0 ^ 1)) opts--; }
+    let o = null;
+    const back = c0 === 0 && isLink(c1) && toward(i + 1) === ' vers ' + nameOf(e0) && nameOf(e0);
+    if (c1 === 0 && c0 !== 0) o = isLink(c0) && lastMw && lastMw === nameOf(e1) ? null : { kind: 'turn', ang: d, txt: "Rejoins l'autoroute" + (nameOf(e1) ? ' ' + nameOf(e1) : '') };
+    else if (back) o = { kind: 'turn', ang: d, txt: 'Serre à ' + (d > 0 ? 'gauche' : 'droite') + ' pour rester sur ' + nameOf(e0) };
+    else if (isLink(c1) && c0 === 0) o = { kind: 'turn', ang: d, txt: 'Prends la sortie' + toward(i + 1) };
+    else if (isLink(c1) && !isLink(c0)) o = { kind: 'turn', ang: d, txt: 'Prends la bretelle' + toward(i + 1) };
+    else if (isLink(c0) && isLink(c1)) { if (opts > 1 && ad >= 8) o = { kind: 'turn', ang: d, txt: 'Serre à ' + (d > 0 ? 'gauche' : 'droite') + toward(i + 1) }; }
+    else if (same && (ad < 45 || opts <= 1)) o = null;                                    // la même route continue
+    else if (opts <= 1 && ad < 60) { if (nameOf(e1) && !same) o = { kind: 'cont', ang: d, txt: 'Continue' + onto(e1), road: onto(e1) }; }
+    else if (ad < 20) { if (!same) o = { kind: 'cont', ang: d, txt: 'Continue tout droit' + onto(e1), road: onto(e1) }; }
+    else o = { kind: 'turn', ang: d, txt: turnText(d) + onto(e1), road: onto(e1) };
+    if (o) push(o);
+    add(i + 1); i++;
+  }
+  steps.push({ kind: 'arrive', txt: 'Arrivée en B', x: st.B.x, y: st.B.y, len: 0, time: 0 });
+  steps[0].x = st.A.x; steps[0].y = st.A.y;
+  // carrefour à deux chaussées : une consigne suivie d'un virage à moins de 30 m deviennent une seule (angle total)
+  for (let k = 1; k < steps.length - 2; k++) {
+    const a = steps[k], b = steps[k + 1];
+    if (a.len < 30 && a.road !== undefined && b.road !== undefined && b.kind === 'turn' && (a.kind === 'turn' || a.kind === 'cont')) {
+      b.ang = Math.max(-180, Math.min(180, a.ang + b.ang)); b.txt = turnText(b.ang) + b.road;
+      b.x = a.x; b.y = a.y; b.len += a.len; b.time += a.time;
+      steps.splice(k, 1); k--;
+    }
+  }
+  // « Continue sur X » sur moins de 30 m n'apporte rien : sa distance revient à la consigne d'avant
+  for (let k = 1; k < steps.length - 1; k++) {
+    const a = steps[k];
+    if (a.kind === 'cont' && a.len < 30) { steps[k - 1].len += a.len; steps[k - 1].time += a.time; steps.splice(k, 1); k--; }
+  }
+  return steps;
+}
+function stepIcon(x) {
+  const sw = 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"', o = '<svg viewBox="-12 -12 24 24" aria-hidden="true">';
+  if (x.kind === 'depart' || x.kind === 'arrive') return o + '<circle r="10" fill="' + (x.kind === 'depart' ? 'var(--teal)' : 'var(--claret)') + '"/><text y="4" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">' + (x.kind === 'depart' ? 'A' : 'B') + '</text></svg>';
+  const a = -Math.max(-180, Math.min(180, x.ang || 0));
+  if (x.kind === 'uturn' || Math.abs(a) >= 165) return o + '<path d="M3 11V-2a4.5 4.5 0 0 0-9 0V6M-9.5 2.5-6 6.5-2.5 2.5" ' + sw + '/></svg>';
+  if (x.kind === 'rb') return o + '<circle cy="-1" r="4.5" ' + sw + '/><path d="M0 11V3.5" ' + sw + '/><g transform="translate(0 -1) rotate(' + a.toFixed(0) + ')"><path d="M0-4.5V-11M-3.5-7.5 0-11 3.5-7.5" ' + sw + '/></g>' +
+    (x.exit ? '<text x="9" y="11" font-size="8" font-weight="800" fill="currentColor">' + x.exit + '</text>' : '') + '</svg>';
+  return o + '<path d="M0 11V1" ' + sw + '/><g transform="translate(0 1) rotate(' + a.toFixed(0) + ')"><path d="M0 0V-10M-4-6 0-10 4-6" ' + sw + '/></g></svg>';
+}
+// nom de la route la plus longue de r qui n'est pas sur le trajet « base »
+function viaName(r, base) {
+  const on = new Uint8Array(G.E), by = new Map();
+  for (const [e] of base.pieces) on[e] = 1;
+  for (const [e, a, b] of r.pieces) { const nm = nameOf(e); if (!on[e] && nm) by.set(nm, (by.get(nm) || 0) + Math.abs(b - a) * G.elen[e]); }
+  let best = '', bl = 0;
+  for (const [nm, l] of by) if (l > bl) { bl = l; best = nm; }
+  return best;
 }
 function renderResult() {
+  renderHud();
+  $('ralt').hidden = true;
+  if (st.mode === 'iso') { renderIso(); return; }
+  $('replay').textContent = '▶ Revoir la recherche';
   const r = st.res;
   if (!r) {
     $('rbig').textContent = '–'; $('rsub').textContent = G ? 'Place un départ (A) et une arrivée (B).' : 'Chargement du réseau routier.';
     $('rstats').innerHTML = ''; $('rbars').innerHTML = '';
-    $('steps').innerHTML = '<li><span>Place A et B pour voir l\'itinéraire.</span><span></span></li>';
+    $('steps').innerHTML = '<li><div class="stp"><span></span><span>Place A et B pour voir l\'itinéraire.</span><span></span></div></li>';
     return;
   }
   if (!r.found) {
     $('rbig').textContent = 'Aucun trajet'; $('rsub').textContent = 'Les sens uniques et les interdictions ne permettent pas d\'aller de A à B à partir de ces routes. Déplace un point.';
     $('rstats').innerHTML = ''; $('rbars').innerHTML = ''; $('steps').innerHTML = ''; return;
   }
-  const fast = st.crit === 'time';
+  const fast = st.crit === 'time', m = st.main;
   $('rbig').textContent = fast ? fmtT(r.time) : fmtD(r.len);
-  $('rsub').textContent = (fast ? fmtD(r.len) : fmtT(r.time)) + ' · moyenne ' + Math.round(r.len / Math.max(1, r.time) * 3.6) + ' km/h';
+  $('rsub').textContent = (fast ? fmtD(r.len) : fmtT(r.time)) + ' · moyenne ' + Math.round(r.len / Math.max(1, r.time) * 3.6) + ' km/h' + (st.swapped ? ' · itinéraire alternatif' : '');
   const name = st.algo === 'astar' ? 'A*' : 'Dijkstra';
-  $('rstats').innerHTML = '<div><b>' + name + '</b> : ' + nf.format(r.settled) + ' tronçons examinés, calculé en ' + Math.max(1, Math.round(r.ms)) + ' ms</div>';
+  $('rstats').innerHTML = '<div><b>' + name + '</b> : ' + nf.format(m.settled) + ' tronçons examinés, calculé en ' + Math.max(1, Math.round(m.ms)) + ' ms</div>';
   const o = st.other;
   if (o && o.found) {
-    const rows = [[name, r.settled, st.algo === 'astar'], [st.algo === 'astar' ? 'Dijkstra' : 'A*', o.settled, st.algo !== 'astar']];
-    const mx = Math.max(r.settled, o.settled);
-    $('rbars').innerHTML = '<div style="font-size:13px;color:var(--mute)">Tronçons examinés pour le même trajet (même résultat : ' + (Math.abs(o.cost - r.cost) < 1e-6 * Math.max(1, r.cost) ? 'oui' : 'non') + ')</div>' +
+    const rows = [[name, m.settled, st.algo === 'astar'], [st.algo === 'astar' ? 'Dijkstra' : 'A*', o.settled, st.algo !== 'astar']];
+    const mx = Math.max(m.settled, o.settled);
+    $('rbars').innerHTML = '<div style="font-size:13px;color:var(--mute)">Tronçons examinés pour le même trajet (même résultat : ' + (Math.abs(o.cost - m.cost) < 1e-6 * Math.max(1, m.cost) ? 'oui' : 'non') + ')</div>' +
       rows.map(([n, v, isA]) => '<div class="bar"><span>' + n + '</span><i class="' + (isA ? 't' : '') + '" style="width:' + (v / mx * 100).toFixed(1) + '%"></i><span>' + nf.format(v) + '</span></div>').join('');
   } else $('rbars').innerHTML = '';
-  // feuille de route : tronçons consécutifs de même nom regroupés
-  const steps = [];
-  for (const [e, a, b] of r.pieces) {
-    const f = Math.abs(b - a), lab = roadName(e), last = steps[steps.length - 1];
-    if (last && last.lab === lab) { last.len += f * G.elen[e]; last.time += f * G.etime[e]; }
-    else steps.push({ lab, len: f * G.elen[e], time: f * G.etime[e] });
+  const a = st.alt;
+  if (a && a.found) {
+    const v = x => fast ? x.time : x.len, f = fast ? fmtT : fmtD, d = v(a) - v(r), via = viaName(a, r);
+    $('raltt').innerHTML = '<i></i>' + (st.swapped ? (fast ? 'Le plus rapide' : 'Le plus court') : 'Autre itinéraire') + ' : <b>' + f(v(a)) + '</b> (' + (d >= 0 ? '+' : '−') + f(Math.abs(d)) + ')' + (via ? ', par ' + esc(via) : '');
+    $('raltb').textContent = st.swapped ? 'Revenir' : 'Prendre celui-ci';
+    $('ralt').hidden = false;
   }
-  const shown = steps.filter((x, i) => x.len >= 80 || i === 0 || i === steps.length - 1);
-  const cut = shown.length > 40 ? shown.slice(0, 38) : shown;
-  $('steps').innerHTML = '<li class="end"><span>Départ A</span><span></span></li>' +
-    cut.map(x => '<li><span>' + esc(x.lab) + '</span><span>' + fmtD(x.len) + ' · ' + fmtT(x.time) + '</span></li>').join('') +
-    (cut.length < shown.length ? '<li><span>… ' + (shown.length - cut.length) + ' autres tronçons</span><span></span></li>' : '') +
-    '<li class="end"><span>Arrivée B</span><span>' + fmtT(r.time) + '</span></li>';
+  const S = st.steps = buildSteps(r), cut = S.length > 120 ? S.slice(0, 119).concat([S[S.length - 1]]) : S;
+  $('steps').innerHTML = cut.map(x => '<li' + (x.kind === 'depart' || x.kind === 'arrive' ? ' class="end"' : '') + '><button class="stp" data-k="' + S.indexOf(x) + '">' + stepIcon(x) +
+    '<span>' + esc(x.txt) + '</span><span>' + (x.kind === 'arrive' ? fmtT(r.time) : fmtD(x.len) + ' · ' + fmtT(x.time)) + '</span></button></li>').join('');
 }
+function renderIso() {
+  $('steps').innerHTML = ''; $('replay').textContent = '▶ Revoir la propagation'; $('replay').hidden = !ISO;
+  if (!ISO) {
+    $('rbig').textContent = '–'; $('rsub').textContent = G ? 'Place un départ (A) sur la carte.' : 'Chargement du réseau routier.';
+    $('rstats').innerHTML = ''; $('rbars').innerHTML = ''; return;
+  }
+  const tot = ISO.km.reduce((u, v) => u + v, 0), stp = ISO.lim / 6 / 60;
+  const lab = b => b === 0 ? 'moins de ' + nf.format(stp) + ' min' : nf.format(b * stp) + ' à ' + nf.format((b + 1) * stp) + ' min';
+  $('rbig').textContent = ISO.lim >= 3600 ? '1 h' : Math.round(ISO.lim / 60) + ' min';
+  $('rsub').textContent = fmtD(tot) + ' de routes atteignables depuis A';
+  $('rstats').innerHTML = '<div><b>Dijkstra sans arrivée</b> : ' + nf.format(ISO.settled) + ' tronçons examinés, calculé en ' + Math.max(1, Math.round(ISO.ms)) + ' ms.' + (matchMedia('(hover: hover)').matches ? ' Survole la carte pour lire un temps.' : '') + '</div>';
+  $('rbars').innerHTML = '<div class="leg">' + [...ISO.km].map((k, b) => '<i style="background:' + pal.iso[b] + '"></i><span>' + lab(b) + '</span><span class="km">' + fmtD(k) + '</span>').join('') + '</div>';
+}
+
+// ---------- info-bulle de la carte des temps (souris)
+let tipQ = null, tipRaf = 0;
+function updTip() {
+  tipRaf = 0;
+  const t = $('tip');
+  if (!tipQ || st.mode !== 'iso' || !ISO) { t.hidden = true; return; }
+  const w = toWorld(tipQ[0], tipQ[1]), p = snap(G, w.x, w.y, 25 / view.s);
+  if (!p) { t.hidden = true; return; }
+  const T = isoAt(G, ISO.I, p.e, p.t);
+  t.textContent = (T <= ISO.lim ? '≈ ' + fmtT(T) : 'plus de ' + (ISO.lim >= 3600 ? '1 h' : Math.round(ISO.lim / 60) + ' min')) + ' depuis A · ' + roadName(p.e);
+  t.style.left = tipQ[0] + 'px'; t.style.top = tipQ[1] + 'px'; t.hidden = false;
+}
+cv.addEventListener('pointermove', ev => {
+  if (ev.pointerType !== 'mouse' || ev.buttons || st.mode !== 'iso') { if (!$('tip').hidden) $('tip').hidden = true; return; }
+  tipQ = [ev.offsetX, ev.offsetY];
+  if (!tipRaf) tipRaf = requestAnimationFrame(updTip);
+});
+cv.addEventListener('pointerleave', () => { tipQ = null; $('tip').hidden = true; });
 
 // ---------- gestes : glisser, pincer, molette, déplacer A/B
 const ptrs = new Map(); let gest = null;
 function hitMarker(x, y) {
-  for (const k of ['B', 'A']) { const p = st[k]; if (p && Math.hypot(sx(p.x) - x, sy(p.y) - y) < 22) return k; }
+  for (const k of st.mode === 'iso' ? ['A'] : ['B', 'A']) { const p = st[k]; if (p && Math.hypot(sx(p.x) - x, sy(p.y) - y) < 22) return k; }
   return null;
 }
 cv.addEventListener('pointerdown', ev => {
@@ -885,7 +1425,7 @@ function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify({
       A: st.A && [st.A.x, st.A.y], B: st.B && [st.B.x, st.B.y], qa: $('qa').value, qb: $('qb').value,
-      crit: st.crit, algo: st.algo, explored: st.explored, anim: st.anim, next: st.next
+      crit: st.crit, algo: st.algo, explored: st.explored, anim: st.anim, next: st.next, mode: st.mode, isoLim: st.isoLim, race: st.race
     }));
   } catch (e) { }
 }
@@ -898,7 +1438,10 @@ function restore() {
     setCrit(s.crit === 'dist' ? 'dist' : 'time'); setAlgo(s.algo === 'dijkstra' ? 'dijkstra' : 'astar');
     st.explored = !!s.explored; $('ex').checked = st.explored;
     st.anim = s.anim !== false; $('an').checked = st.anim;
-    setNext(s.next === 'A' ? 'A' : 'B');
+    st.race = !!s.race; $('race').checked = st.race;
+    setLim([12, 30, 60].includes(s.isoLim) ? s.isoLim : 30);
+    setMode(s.mode === 'iso' ? 'iso' : 'route');
+    if (st.mode === 'route') setNext(s.next === 'A' ? 'A' : 'B');
   } else {
     const a = findPlace('Bruxelles') || G.places[0], b = findPlace('Louvain-la-Neuve') || findPlace('Wavre') || G.places[1];
     if (a) place('A', a.x, a.y, a.name);

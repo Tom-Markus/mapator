@@ -187,7 +187,7 @@ BB = (minx - _m / math.cos(math.radians(LAT0)), miny - _m, maxx + _m / math.cos(
 
 # ---------------------------------------------------------------- 2. routes + lieux
 log('lecture des routes et des lieux…')
-ways = []      # (refs np.int64, lon np.float64, lat np.float64, cls, fwd, bwd, maxspeed, label, id OSM)
+ways = []      # (refs np.int64, lon np.float64, lat np.float64, cls, fwd, bwd, maxspeed, label, id OSM, rond-point)
 places = []
 barrier_nodes = set()      # nœuds-barrières infranchissables en voiture
 restr_raw = []             # (id relation, mode, valeur, from, via nœuds, via chemins, to)
@@ -229,7 +229,7 @@ for o in fp:
         if not label and t.get('junction') in ('roundabout', 'circular'):
             label = 'rond-point'
         ways.append((a[:, 0].astype(np.int64), a[:, 1], a[:, 2], cls, fwd, bwd,
-                     parse_speed(t.get('maxspeed')), label, o.id))
+                     parse_speed(t.get('maxspeed')), label, o.id, t.get('junction') in ('roundabout', 'circular')))
     elif o.is_relation():
         mode, val = restriction_mode(o.tags)
         if mode is None:
@@ -323,7 +323,7 @@ label_list = ['']
 edges = []   # u, v, fwd, bwd, cls, speed_kmh(effective), length_m, label, coords(x,y metric)
 way_segs = {}   # id OSM -> (liste des nœuds, [(début, fin, n° d'arête)]) pour placer les interdictions
 for w in ways:
-    refs, lon, lat, cls, fwd, bwd, ms, label, wid = w
+    refs, lon, lat, cls, fwd, bwd, ms, label, wid, rb = w
     segs = way_segs[wid] = (refs.tolist(), [])
     x, y = proj(lon, lat)
     reg = region_of(float(x[len(x) // 2]), float(y[len(y) // 2]))
@@ -341,7 +341,7 @@ for w in ways:
             if L > 0:
                 segs[1].append((start, k, len(edges)))
                 edges.append((u, v, fwd, bwd, cls, speed, L, li,
-                              np.column_stack([x[start:k + 1], y[start:k + 1]])))
+                              np.column_stack([x[start:k + 1], y[start:k + 1]]), rb))
             start = k
 log(f'{len(vx)} sommets, {len(edges)} arêtes avant nettoyage ; barrières sur les routes gardées, par classe : {dict(sorted(barrier_used.items()))}')
 
@@ -605,6 +605,7 @@ meta = {'type': 'meta', 'source': 'OpenStreetMap', 'licence': 'ODbL',
         'vmax_kmh': vmax, 'nodes': int(len(vx)), 'edges': len(edges),
         'labels': len(used_labels), 'restrictions': len(restr_out), 'simplify_m': SIMPLIFY_M,
         'fields_node': ['n', 'x', 'y'],
+        'fields_roundabout': ['o', 'n° des tronçons de rond-point…'],
         'fields_restriction': ['r', 'arcs interdits à la suite (n° d\'arête = sens u→v, ~n° = sens v→u)'],
         'fields_edge': ['e', 'u', 'v', 'flags(1=sens u→v, 2=sens v→u)', 'classe', 'temps_ds', 'longueur_dm', 'nom', 'tracé dx,dy…'],
         'built': time.strftime('%Y-%m-%d')}
@@ -637,6 +638,8 @@ for e, c in zip(edges, coords):
     out.append('["e",' + ','.join(map(str, [nu, nv, flags, cls, t_ds, l_dm, lmap[li]] + d)) + ']')
 for p in restr_out:
     out.append('["r",' + ','.join(map(str, p)) + ']')
+# tronçons de rond-point (pour les consignes « prendre la 2e sortie ») : une liste à part, les tronçons ne changent pas
+out.append(json.dumps(['o'] + [i for i, e in enumerate(edges) if e[9]], separators=(',', ':')))
 
 with open(OUT, 'w', encoding='utf-8') as fh:
     fh.write('[\n' + ',\n'.join(out) + '\n]\n')
