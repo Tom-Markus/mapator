@@ -3,7 +3,14 @@
 Contenu :
 - `index.html` : la page (carte en canvas, A* exact, Dijkstra pour comparer, feuille de route). Elle charge `graph.json` posé à côté d'elle.
 - `build_graph.py` : transforme l'extrait OpenStreetMap de la Belgique en `graph.json` (routes carrossables, sens uniques, vitesses, découpe aux 3 entités + 3 km de marge).
-- `test_core.js` et `check_ref.py` : vérifient qu'A* donne exactement le même coût que Dijkstra et qu'un Dijkstra indépendant (scipy), sur des centaines de trajets au hasard.
+- `test_core.js` et `check_ref.py` : vérifient qu'A* donne exactement le même coût que Dijkstra et qu'un Dijkstra indépendant (scipy), sur des centaines de trajets au hasard et sur des trajets ciblés sur des interdictions de tourner.
+- `test_interdits.py` : petit quartier fait main dont on connaît la réponse (interdictions de tourner dans le bon sens, potelets).
+
+Le réseau respecte les sens uniques, les interdictions de tourner d'OpenStreetMap (y compris sur plusieurs tronçons) et les potelets ou barrières fermées. Le tracé est exact (pas de simplification tant que le fichier reste sous 20 Mio). La page peut animer la recherche : on voit les tronçons examinés par A* (ou Dijkstra) dans l'ordre, puis le chemin retenu.
+
+## Mettre la page en ligne avec GitHub Pages
+
+Les deux fichiers `index.html` et `graph.json` sont à la racine de la branche `main` (le fichier `.nojekyll` évite un traitement inutile par Jekyll). Dans le repo sur GitHub : Settings → Pages → Build and deployment → Source : « Deploy from a branch » → Branch : `main`, dossier `/ (root)` → Save. Après une à deux minutes, la page est à l'adresse `https://<compte>.github.io/<repo>/`.
 - `make_synth.py` et `check_page.py` : test hors ligne (fichier OSM synthétique avec les 3 limites, puis rendu de la page dans Chromium sans interface).
 
 Le plus simple : `bash pipeline.sh` fait tout (téléchargement, construction, allègement si > 20 Mio, tests sur 300 trajets) et écrit `RAPPORT.md` ; code de sortie 0 = tout est bon, 1 = un critère échoue, 2 = Geofabrik injoignable. Pour une session Claude Code, tout est décrit dans `CLAUDE.md` ; `ci/build-graph.yml` est le plan B GitHub Actions.

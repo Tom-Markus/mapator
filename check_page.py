@@ -1,5 +1,6 @@
 """Ouvre index.html servi en local à côté d'un graph.json, attend le calcul du trajet par défaut,
-clique deux points sur la carte, et enregistre des captures + les erreurs de console.
+capture l'animation de la recherche en cours puis terminée, clique deux points sur la carte,
+et enregistre des captures + les erreurs de console.
 Usage : python3 check_page.py <dossier contenant index.html et graph.json> <préfixe des captures>"""
 import sys, threading, http.server, functools, socketserver
 from playwright.sync_api import sync_playwright
@@ -26,7 +27,13 @@ with sync_playwright() as p:
         pg.goto(f'http://127.0.0.1:{port}/index.html')
         pg.wait_for_function("document.getElementById('load').style.display === 'none'", timeout=120000)
         pg.wait_for_function("/\\d/.test(document.getElementById('rbig').textContent)", timeout=60000)
-        pg.wait_for_timeout(400)
+        anim = pg.evaluate("document.getElementById('cv').dataset.anim")
+        if anim == 'run':
+            pg.wait_for_timeout(700)
+            pg.screenshot(path=f'{prefix}_{name}_recherche.png', full_page=False)
+        pg.wait_for_function("document.getElementById('cv').dataset.anim === 'done'", timeout=30000)
+        pg.wait_for_timeout(200)
+        print(name, '| animation :', 'vue en cours puis terminée' if anim == 'run' else 'aucune (' + str(anim) + ')')
         print(name, '| trajet par défaut :', pg.inner_text('#rbig'), '|', pg.inner_text('#rsub'),
               '|', pg.inner_text('#rstats').replace('\n', ' '))
         pg.screenshot(path=f'{prefix}_{name}_defaut.png', full_page=False)
@@ -35,7 +42,8 @@ with sync_playwright() as p:
         pg.click('#pa')
         pg.mouse.click(box['x'] + box['width'] * 0.3, box['y'] + box['height'] * 0.35)
         pg.mouse.click(box['x'] + box['width'] * 0.7, box['y'] + box['height'] * 0.7)
-        pg.wait_for_timeout(300)
+        pg.wait_for_function("document.getElementById('cv').dataset.anim === 'done'", timeout=30000)
+        pg.wait_for_timeout(200)
         print(name, '| trajet cliqué :', pg.inner_text('#rbig'), '|', pg.inner_text('#rsub'),
               '|', pg.inner_text('#rbars').replace('\n', ' '))
         pg.screenshot(path=f'{prefix}_{name}_clic.png', full_page=False)

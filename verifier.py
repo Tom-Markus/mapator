@@ -18,7 +18,7 @@ def read(p):
     except FileNotFoundError:
         return ''
 
-build, core, ref = read('build.log'), read('test_core.log'), read('check_ref.log')
+build, core, ref, inter = read('build.log'), read('test_core.log'), read('check_ref.log'), read('test_interdits.log')
 size = os.path.getsize('graph.json') if os.path.exists('graph.json') else -1
 fails, lines = [], []
 
@@ -45,7 +45,13 @@ ignored = re.findall(r"(ignoré pour .*|candidat écarté pour .*)", build)
 # 2. graphe écrit
 g = re.search(r"écrit graph\.json : (\d+) sommets, (\d+) arêtes, (\d+) points de tracé, vmax ([\d\.]+) km/h", build)
 check(bool(g), 'graph.json construit', f"{g.group(1)} sommets, {g.group(2)} arêtes, {g.group(3)} points, vmax {g.group(4)} km/h" if g else 'ligne finale absente')
-check(0 < size <= max_bytes, f'taille ≤ {max_bytes / 1048576:.1f} Mio', f'{size / 1048576:.1f} Mio (simplify {simplify} m)')
+check(0 < size <= max_bytes, f'taille ≤ {max_bytes / 1048576:.1f} Mio', f'{size / 1048576:.1f} Mio (simplify {simplify} m' + (' : tracé exact)' if simplify == '0' else ')'))
+ri = re.search(r"interdictions de tourner : (\d+) retenues sur (\d+) ; écartées : (\{.*?\})", build)
+rw = re.search(r"interdits écrits : (\d+) motifs \((\d+) sur plusieurs tronçons\), (\d+) barrières infranchissables", build)
+check(bool(rw) and int(rw.group(1)) > 0, 'interdictions de tourner prises en compte',
+      (f"{rw.group(1)} motifs interdits dont {rw.group(2)} sur plusieurs tronçons ; {ri.group(1)} relations retenues sur {ri.group(2)}" if rw and ri else 'absent du journal'))
+if rw:
+    lines.append(f"| info | barrières infranchissables (potelets, barrières fermées…) | {rw.group(3)} sur les routes gardées |")
 
 # 3. tests
 c = re.search(r"(\d+) paires × 2 critères : écarts A\*/Dijkstra = (\d+), sans trajet = (\d+), erreurs de reconstitution = (\d+), ruptures de tracé = (\d+)", core)
@@ -58,6 +64,16 @@ if c:
     check(cont == 0, 'tracé continu', str(cont))
 else:
     check(False, 'test_core.js', 'résultat absent du journal')
+t = re.search(r"(\d+) paires ciblées sur des interdits × 2 critères : écarts A\*/Dijkstra = (\d+), sans trajet = (\d+), erreurs de reconstitution = (\d+), ruptures de tracé = (\d+)", core)
+check(bool(t) and int(t.group(1)) > 0 and all(int(x) == 0 for x in t.groups()[1:]), 'trajets ciblés sur des interdits : 0 écart, 0 introuvable, 0 erreur',
+      (f"{t.group(1)} paires : écarts {t.group(2)}, sans trajet {t.group(3)}, reconstitution {t.group(4)}, ruptures {t.group(5)}" if t else 'résultat absent du journal'))
+v = re.search(r"interdits : (\d+) motifs, violations = (\d+), enchaînements invalides = (\d+)", core)
+check(bool(v) and v.group(2) == '0' and v.group(3) == '0', 'aucun trajet ne passe par un interdit',
+      (f"violations {v.group(2)}, enchaînements invalides {v.group(3)}" if v else 'résultat absent du journal'))
+mi = re.search(r"motifs interdits invalides : (\d+)", ref)
+check(bool(mi) and mi.group(1) == '0', 'motifs interdits cohérents (contrôle scipy)', mi.group(1) if mi else 'résultat absent du journal')
+check('test des interdits : tout est bon' in inter, 'test du quartier fait main (sens des interdits, barrières)',
+      'tout est bon' if 'test des interdits : tout est bon' in inter else (inter.strip().splitlines() or ['journal absent'])[-1])
 r = re.search(r"(\d+) trajets vérifiés contre scipy : (\d+) écarts", ref)
 check(bool(r) and int(r.group(2)) == 0, 'écarts contre scipy = 0', f"{r.group(2)} sur {r.group(1)}" if r else 'résultat absent du journal')
 perf = re.search(r"moyenne \(temps\) : (.*)", core)

@@ -65,12 +65,14 @@ header p{margin:8px 0 0;color:var(--mute);font-size:15px}
 .bar{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px}
 .bar i{display:block;height:10px;border-radius:5px;background:var(--claret);min-width:2px}
 .bar i.t{background:var(--teal)}
+.replay{margin-top:12px;width:100%}
 </style>
 <section class="res" id="res" aria-live="polite">
 <div class="big" id="rbig">…</div>
 <div class="sub" id="rsub">Chargement du réseau routier.</div>
 <div class="stats" id="rstats"></div>
 <div class="bars" id="rbars"></div>
+<button class="btn replay" id="replay" hidden>▶ Revoir la recherche</button>
 </section>
 
 <style>
@@ -85,7 +87,8 @@ header p{margin:8px 0 0;color:var(--mute);font-size:15px}
 <section class="opts" aria-label="Options">
 <div><label class="lb" id="lc">Critère</label><div class="seg" role="group" aria-labelledby="lc"><button id="ct" aria-pressed="true">Le plus rapide</button><button id="cd" aria-pressed="false">Le plus court</button></div></div>
 <div><label class="lb" id="la">Algorithme</label><div class="seg" role="group" aria-labelledby="la"><button id="aa" aria-pressed="true">A*</button><button id="ad" aria-pressed="false">Dijkstra</button></div></div>
-<label class="chk"><input type="checkbox" id="ex"> Montrer les carrefours explorés</label>
+<label class="chk"><input type="checkbox" id="an" checked> Animer la recherche à chaque trajet</label>
+<label class="chk"><input type="checkbox" id="ex"> Laisser la zone explorée affichée</label>
 </section>
 
 <style>
@@ -112,9 +115,10 @@ footer a{color:inherit}
 <summary>Comment l'algorithme trouve le chemin</summary>
 <p>La carte est un graphe : <b id="gn">…</b> carrefours reliés par <b id="ge">…</b> tronçons de route. Chaque tronçon coûte un temps : sa longueur divisée par la vitesse estimée.</p>
 <p class="eq">f = g + h</p>
-<p>A* sort toujours le carrefour au plus petit <i>f</i>. <i>g</i> est le temps déjà roulé depuis A ; <i>h</i> est la distance à vol d'oiseau jusqu'à B divisée par la vitesse maximale du réseau (<b id="gv">…</b> km/h). Comme <i>h</i> ne surestime jamais le temps restant, le premier chemin complet trouvé est le plus rapide possible. Dijkstra fait la même chose avec <i>h</i> = 0 : même résultat, beaucoup plus de carrefours visités.</p>
+<p>A* examine toujours en premier le tronçon au plus petit <i>f</i>. <i>g</i> est le temps déjà roulé depuis A jusqu'au bout de ce tronçon ; <i>h</i> est la distance à vol d'oiseau de ce bout jusqu'à B, divisée par la vitesse maximale du réseau (<b id="gv">…</b> km/h). Comme <i>h</i> ne surestime jamais le temps restant, le premier chemin complet trouvé est le plus rapide possible. Dijkstra fait la même chose avec <i>h</i> = 0 : même résultat, beaucoup plus de tronçons examinés. L'animation montre ces tronçons dans l'ordre où la recherche les examine, puis le chemin retenu.</p>
 <p>Vitesse estimée = limitation inscrite dans OpenStreetMap (sinon la limite par défaut en Région bruxelloise, en Flandre ou en Wallonie) × un coefficient selon le type de route : 0,92 sur autoroute, 0,8 sur route principale, 0,7 en rue résidentielle, pour tenir compte des carrefours.</p>
-<p>Limites : pas de trafic en temps réel, pas de feux ni d'interdictions de tourner. Les sens uniques sont respectés. Le point touché est accroché à la route la plus proche, hors autoroute.</p>
+<p>Interdits respectés : sens uniques, interdictions de tourner d'OpenStreetMap (tourne-à-gauche interdit, obligation d'aller tout droit, y compris celles qui portent sur plusieurs tronçons) et potelets ou barrières fermées. Pour cela, la recherche avance tronçon par tronçon, dans un sens donné, plutôt que de carrefour en carrefour.</p>
+<p>Limites : pas de trafic en temps réel, pas de temps perdu aux feux ni dans les virages, et un demi-tour à un carrefour ne coûte rien de plus. Le point touché est accroché à la route la plus proche (tracé exact d'OpenStreetMap), hors autoroute.</p>
 </details>
 <footer>Données © <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>, licence ODbL<span id="fdate"></span>. Calcul fait dans ton navigateur.</footer>
 </aside>
@@ -134,7 +138,7 @@ footer a{color:inherit}
 .toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;max-width:90%;display:none}
 </style>
 <main class="mapw" id="mapw">
-<canvas id="cv" tabindex="0" aria-label="Carte routière : touche pour placer un point, glisse pour déplacer, pince ou molette pour zoomer"></canvas>
+<canvas id="cv" data-anim="done" tabindex="0" aria-label="Carte routière : touche pour placer un point, glisse pour déplacer, pince ou molette pour zoomer"></canvas>
 <div class="ctl"><button id="zi" aria-label="Zoomer">+</button><button id="zo" aria-label="Dézoomer">−</button><button id="zf" class="sm" aria-label="Ajuster la vue">Vue</button></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="load" id="load"><div><p id="lt">Chargement du réseau routier…</p><i><b id="lbar"></b></i><small id="lsz">0 Mo</small></div></div>
@@ -150,7 +154,7 @@ function parseGraph(rec) {
   const nxi = new Int32Array(N), nyi = new Int32Array(N), nx = new Float64Array(N), ny = new Float64Array(N);
   const eu = new Int32Array(E), ev = new Int32Array(E), ef = new Uint8Array(E), ec = new Uint8Array(E), el = new Int32Array(E);
   const etime = new Float64Array(E), elen = new Float64Array(E), eplen = new Float64Array(E);
-  const labels = [], places = [], bounds = [];
+  const labels = [], places = [], bounds = [], pats = [];
   let P = 0;
   for (let i = 1; i < rec.length; i++) if (rec[i][0] === 'e') P += (rec[i].length - 8) / 2 + 2;
   const goff = new Int32Array(E + 1), gx = new Float32Array(P), gy = new Float32Array(P);
@@ -171,6 +175,7 @@ function parseGraph(rec) {
       ei++;
     } else if (k === 'n') { nxi[ni] = r[1]; nyi[ni] = r[2]; nx[ni] = r[1] / 10; ny[ni] = r[2] / 10; ni++; }
     else if (k === 's') labels.push(r[1]);
+    else if (k === 'r') pats.push(r.slice(1).map(s => s >= 0 ? 2 * s : 2 * ~s + 1));
     else if (k === 'p') places.push({ name: r[1], x: r[2] / 10, y: r[3] / 10, rank: r[4], pop: r[5] });
     else if (k === 'b') {
       const pts = new Float64Array(r.length - 2); let x = 0, y = 0;
@@ -193,7 +198,63 @@ function parseGraph(rec) {
   for (let e = 0; e < E; e++) if (elen[e] > 0 && etime[e] > 0) vmax = Math.max(vmax, elen[e] / etime[e]);
   // on garde la vitesse déclarée si elle est plus grande (le temps est arrondi vers le haut)
   vmax = Math.max(vmax, meta.vmax_kmh / 3.6);
-  return { meta, N, E, nx, ny, eu, ev, ef, ec, el, etime, elen, eplen, goff, gx, gy, off, adjE, adjTo, labels, places, bounds, vmax };
+
+  // Interdictions de tourner. La recherche avance d'arc en arc : arc 2e = tronçon e dans le sens u→v, 2e+1 = sens v→u.
+  // Chaque motif interdit est une suite d'arcs qu'un trajet ne doit jamais enchaîner. Un automate d'Aho-Corasick
+  // reconnaît ces suites ; ses nœuds intermédiaires (motifs sur plusieurs tronçons) deviennent des états en plus des arcs.
+  const head = a => (a & 1) ? eu[a >> 1] : ev[a >> 1], tail = a => (a & 1) ? ev[a >> 1] : eu[a >> 1];
+  for (const p of pats) for (let j = 0; j < p.length; j++) {
+    const a = p[j], e = a >> 1;
+    if (e >= E || !(ef[e] & ((a & 1) ? 2 : 1)) || (j > 0 && tail(a) !== head(p[j - 1]))) throw new Error('Interdiction de tourner incohérente');
+  }
+  const root = { nxt: new Map(), fail: null, out: false, depth: 0, arc: -1, sid: -1 };
+  for (const p of pats) {
+    let cur = root;
+    for (const a of p) {
+      let nx = cur.nxt.get(a);
+      if (!nx) { nx = { nxt: new Map(), fail: null, out: false, depth: cur.depth + 1, arc: a, sid: -1 }; cur.nxt.set(a, nx); }
+      cur = nx;
+    }
+    cur.out = true;
+  }
+  const queue = [];
+  for (const c of root.nxt.values()) { c.fail = root; queue.push(c); }
+  for (let i = 0; i < queue.length; i++) {
+    const u = queue[i];
+    for (const [y, v] of u.nxt) {
+      let f = u.fail;
+      while (f !== root && !f.nxt.has(y)) f = f.fail;
+      const g = f.nxt.get(y);
+      v.fail = g && g !== v ? g : root;
+      v.out = v.out || v.fail.out;
+      queue.push(v);
+    }
+  }
+  const A2 = 2 * E, virt = queue.filter(t => t.depth >= 2 && !t.out);
+  virt.forEach((t, k) => { t.sid = A2 + k; });
+  const S = A2 + virt.length, arcOf = new Int32Array(S);
+  for (let a = 0; a < A2; a++) arcOf[a] = a;
+  for (const t of virt) arcOf[t.sid] = t.arc;
+  // exceptions : pour un état, arc suivant y → état d'arrivée (-1 = interdit) ; sinon l'état d'arrivée est l'arc y
+  const exc = [];
+  const addState = (sid, t) => {
+    const n = head(t.arc);
+    for (let p = off[n]; p < off[n + 1]; p++) {
+      const sg = adjE[p], y = sg >= 0 ? 2 * sg : 2 * ~sg + 1;
+      let g = t;
+      while (g !== root && !g.nxt.has(y)) g = g.fail;
+      const r = g.nxt.get(y);
+      if (r && r.depth > 1) exc.push([sid, y, r.out ? -1 : r.sid]);
+    }
+  };
+  for (const [a, t] of root.nxt) addState(a, t);
+  for (const t of virt) addState(t.sid, t);
+  exc.sort((p, q) => p[0] - q[0]);
+  const excOff = new Int32Array(S + 1), excY = new Int32Array(exc.length), excT = new Int32Array(exc.length);
+  exc.forEach(([sid, y, t], i) => { excOff[sid + 1]++; excY[i] = y; excT[i] = t; });
+  for (let i = 0; i < S; i++) excOff[i + 1] += excOff[i];
+  return { meta, N, E, S, nx, ny, eu, ev, ef, ec, el, etime, elen, eplen, goff, gx, gy, off, adjE, adjTo, labels, places, bounds, vmax,
+    patterns: pats, arcOf, excOff, excY, excT };
 }
 
 function buildSnapGrid(G) {
@@ -267,21 +328,22 @@ function snap(G, x, y, maxDist = 3000) {
 const START = 0x7fffffff;
 function ensureBuffers(G) {
   if (G.dist) return;
-  G.dist = new Float64Array(G.N); G.pred = new Int32Array(G.N); G.sdir = new Int8Array(G.N);
-  G.ext = new Float64Array(G.N); G.edir = new Int8Array(G.N); G.settledList = new Int32Array(G.N * 2);
+  G.dist = new Float64Array(G.S); G.pred = new Int32Array(G.S); G.settledList = new Int32Array(G.S);
   G.hk = new Float64Array(1024); G.hn = new Int32Array(1024); G.hg = new Float64Array(1024);
 }
 
-// A* (ou Dijkstra si algo === 'dijkstra') entre deux points accrochés sur des tronçons
+// A* (ou Dijkstra si algo === 'dijkstra') entre deux points accrochés sur des tronçons.
+// Un état de la recherche est un arc (tronçon dans un sens) ou un état intermédiaire d'une interdiction sur plusieurs
+// tronçons ; son coût g est le coût pour arriver au bout de cet arc. h se calcule au carrefour où l'arc arrive.
 function route(G, A, B, crit, algo) {
   const t0 = performance.now();
   ensureBuffers(G);
-  const { nx, ny, eu, ev, ef, off, adjE, adjTo, dist, pred, sdir, ext, edir } = G;
+  const { nx, ny, eu, ev, ef, off, adjE, adjTo, dist, pred, arcOf, excOff, excY, excT } = G;
   const cost = crit === 'dist' ? G.elen : G.etime;
   // h = 0,99 × (distance à vol d'oiseau − 10 cm) / vitesse max : ne surestime jamais
   const hk = algo === 'dijkstra' ? 0 : (crit === 'dist' ? 0.99 : 0.99 / G.vmax);
   const bx = B.x, by = B.y;
-  dist.fill(Infinity); ext.fill(Infinity);
+  dist.fill(Infinity);
   let hK = G.hk, hN = G.hn, hG = G.hg, size = 0;
   const push = (k, n, g) => {
     if (size === hK.length) {
@@ -311,56 +373,54 @@ function route(G, A, B, crit, algo) {
     hK[i] = k; hN[i] = n; hG[i] = g;
   };
   const h = n => { const d = Math.hypot(nx[n] - bx, ny[n] - by) - 0.1; return d > 0 ? d * hk : 0; };
+  // état atteint en prenant l'arc y depuis l'état s (-1 si l'enchaînement est interdit)
+  const trans = (s, y) => { for (let q = excOff[s], q1 = excOff[s + 1]; q < q1; q++) if (excY[q] === y) return excT[q]; return y; };
 
   const eA = A.e, eB = B.e, cA = cost[eA], cB = cost[eB], fA = ef[eA], fB = ef[eB];
-  let best = Infinity, bestNode = -1, direct = 0;
+  let best = Infinity, bestState = -1, bestIn = -1, direct = 0;
   if (eA === eB) {
-    if (B.t >= A.t && (fA & 1)) { best = (B.t - A.t) * cA; bestNode = -2; direct = 1; }
-    if (B.t <= A.t && (fA & 2)) { const c = (A.t - B.t) * cA; if (c < best) { best = c; bestNode = -2; direct = -1; } }
+    if (B.t >= A.t && (fA & 1)) { best = (B.t - A.t) * cA; bestState = -2; direct = 1; }
+    if (B.t <= A.t && (fA & 2)) { const c = (A.t - B.t) * cA; if (c < best) { best = c; bestState = -2; direct = -1; } }
   }
-  if (fB & 1) { const n = eu[eB], c = B.t * cB; if (c < ext[n]) { ext[n] = c; edir[n] = 1; } }
-  if (fB & 2) { const n = ev[eB], c = (1 - B.t) * cB; if (c < ext[n]) { ext[n] = c; edir[n] = -1; } }
-  if (fA & 1) { const n = ev[eA], g = (1 - A.t) * cA; if (g < dist[n]) { dist[n] = g; pred[n] = START; sdir[n] = 1; } }
-  if (fA & 2) { const n = eu[eA], g = A.t * cA; if (g < dist[n]) { dist[n] = g; pred[n] = START; sdir[n] = -1; } }
-  const s1 = ev[eA], s2 = eu[eA];
-  if (dist[s1] !== Infinity) push(dist[s1] + h(s1), s1, dist[s1]);
-  if (s2 !== s1 && dist[s2] !== Infinity) push(dist[s2] + h(s2), s2, dist[s2]);
+  // arrivée : on entre sur le tronçon de B par u (arc 2eB) ou par v (arc 2eB+1)
+  const inF = (fB & 1) ? 2 * eB : -1, inR = (fB & 2) ? 2 * eB + 1 : -1, nF = eu[eB], nR = ev[eB], cF = B.t * cB, cR = (1 - B.t) * cB;
+  if (fA & 1) { const s = 2 * eA, g = (1 - A.t) * cA; dist[s] = g; pred[s] = START; push(g + h(ev[eA]), s, g); }
+  if (fA & 2) { const s = 2 * eA + 1, g = A.t * cA; dist[s] = g; pred[s] = START; push(g + h(eu[eA]), s, g); }
 
   let settled = 0;
   const list = G.settledList;
   while (size > 0) {
     pop();
-    const n = popN, g = popG;
-    if (g > dist[n]) continue;                 // entrée périmée
+    const s = popN, g = popG;
+    if (g > dist[s]) continue;                 // entrée périmée
     if (popK >= best) break;                   // plus rien ne peut battre le meilleur trajet
-    if (settled < list.length) list[settled] = n;
-    settled++;
-    if (ext[n] !== Infinity) { const c = g + ext[n]; if (c < best) { best = c; bestNode = n; } }
+    list[settled++] = s;
+    const a = arcOf[s], n = (a & 1) ? eu[a >> 1] : ev[a >> 1];
+    if (n === nF && inF >= 0 && trans(s, inF) !== -1) { const c = g + cF; if (c < best) { best = c; bestState = s; bestIn = inF; } }
+    if (n === nR && inR >= 0 && trans(s, inR) !== -1) { const c = g + cR; if (c < best) { best = c; bestState = s; bestIn = inR; } }
     for (let p = off[n]; p < off[n + 1]; p++) {
-      const s = adjE[p], e = s >= 0 ? s : ~s, m = adjTo[p], nd = g + cost[e];
-      if (nd < dist[m]) { dist[m] = nd; pred[m] = s; push(nd + h(m), m, nd); }
+      const sg = adjE[p], e = sg >= 0 ? sg : ~sg, t = trans(s, sg >= 0 ? 2 * e : 2 * e + 1);
+      if (t < 0) continue;
+      const nd = g + cost[e];
+      if (nd < dist[t]) { dist[t] = nd; pred[t] = s; push(nd + h(adjTo[p]), t, nd); }
     }
   }
   const ms = performance.now() - t0;
   if (best === Infinity) return { found: false, settled, ms };
-  // reconstruction du trajet : [tronçon, fraction début, fraction fin]
-  const pieces = [];
-  if (bestNode === -2) pieces.push([eA, A.t, B.t]);
+  // reconstruction du trajet : [tronçon, fraction début, fraction fin] et suite des arcs parcourus
+  const pieces = [], arcs = [];
+  if (bestState === -2) { pieces.push([eA, A.t, B.t]); arcs.push(direct === 1 ? 2 * eA : 2 * eA + 1); }
   else {
-    const mid = [];
-    let n = bestNode;
-    while (pred[n] !== START) {
-      const s = pred[n], e = s >= 0 ? s : ~s;
-      mid.push(s >= 0 ? [e, 0, 1] : [e, 1, 0]);
-      n = s >= 0 ? eu[e] : ev[e];
-    }
-    pieces.push(sdir[n] === 1 ? [eA, A.t, 1] : [eA, A.t, 0]);
-    for (let i = mid.length - 1; i >= 0; i--) pieces.push(mid[i]);
-    pieces.push(edir[bestNode] === 1 ? [eB, 0, B.t] : [eB, 1, B.t]);
+    for (let s = bestState; ; s = pred[s]) { arcs.push(arcOf[s]); if (pred[s] === START) break; }
+    arcs.reverse();
+    pieces.push([eA, A.t, (arcs[0] & 1) ? 0 : 1]);
+    for (let i = 1; i < arcs.length; i++) { const a = arcs[i]; pieces.push((a & 1) ? [a >> 1, 1, 0] : [a >> 1, 0, 1]); }
+    pieces.push((bestIn & 1) ? [eB, 1, B.t] : [eB, 0, B.t]);
+    arcs.push(bestIn);
   }
   let time = 0, len = 0;
   for (const [e, a, b] of pieces) { const f = Math.abs(b - a); time += f * G.etime[e]; len += f * G.elen[e]; }
-  return { found: true, cost: best, time, len, pieces, settled, ms, settledNodes: list.slice(0, Math.min(settled, list.length)) };
+  return { found: true, cost: best, time, len, pieces, arcs, settled, ms, explored: list.slice(0, settled) };
 }
 
 // points (x, y) d'un tronçon entre deux fractions de sa longueur (ordre inversé si a > b)
@@ -397,8 +457,8 @@ const fmtT = s => { if (s < 60) return Math.max(1, Math.round(s)) + ' s'; const 
 const CLASS_NAMES = ['autoroute', 'voie rapide', 'route principale', 'route secondaire', 'route tertiaire', 'route locale', 'rue', 'zone de rencontre', 'bretelle', 'bretelle'];
 let G = null, W = 0, H = 0, dpr = 1, dirty = true;
 const view = { cx: 0, cy: 0, s: 0.01, minS: 0.002 };
-const st = { A: null, B: null, next: 'A', crit: 'time', algo: 'astar', explored: false, res: null, other: null, path: null, dragging: null };
-const KEY = 'itin-brabant-v1';
+const st = { A: null, B: null, next: 'A', crit: 'time', algo: 'astar', explored: false, anim: true, res: null, other: null, path: null, plen: 0, dragging: null };
+const KEY = 'itin-brabant-v2';
 
 // ---------- palette (canvas)
 function isDark() { const t = document.documentElement.dataset.theme; return t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); }
@@ -407,11 +467,11 @@ function setPal() {
   pal = isDark() ? {
     out: '#151010', land: { bru: '#2c201c', vbr: '#231a17', wbr: '#261c18' }, border: '#e2577f',
     road: ['#f1e4dc', '#c9b6ac', '#a08d84', '#7d6c64', '#5e4f49', '#4b3f3a', '#40352f', '#3a302b', '#c9b6ac', '#7d6c64'],
-    route: '#4fb7c0', casing: '#0e0a09', a: '#4fb7c0', b: '#e2577f', ink: '#f3e9e4', halo: 'rgba(28,21,18,.85)', explored: 'rgba(226,87,127,.45)', scale: '#f3e9e4'
+    route: '#4fb7c0', casing: '#0e0a09', a: '#4fb7c0', b: '#e2577f', ink: '#f3e9e4', halo: 'rgba(28,21,18,.85)', explored: 'rgba(226,87,127,.42)', front: '#ffb3c8', scale: '#f3e9e4'
   } : {
     out: '#f6cfc4', land: { bru: '#ffeae4', vbr: '#fff6f3', wbr: '#fff1ec' }, border: '#990f3d',
     road: ['#1a1817', '#4d4542', '#7a6e69', '#a2948e', '#ffffff', '#ffffff', '#ffffff', '#ffffff', '#4d4542', '#a2948e'],
-    route: '#0d7680', casing: '#ffffff', a: '#0d7680', b: '#990f3d', ink: '#1a1817', halo: 'rgba(255,246,243,.9)', explored: 'rgba(153,15,61,.4)', scale: '#1a1817'
+    route: '#0d7680', casing: '#ffffff', a: '#0d7680', b: '#990f3d', ink: '#1a1817', halo: 'rgba(255,246,243,.9)', explored: 'rgba(153,15,61,.45)', front: '#990f3d', scale: '#1a1817'
   };
   dirty = true;
 }
@@ -509,22 +569,17 @@ function draw() {
     ctx.lineWidth = px / s; ctx.strokeStyle = pal.road[k];
     for (const c of vis) if (c.edges[k].length) ctx.stroke(cellPath(c, k));
   }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (st.explored && st.res && st.res.settledNodes) {
-    ctx.fillStyle = pal.explored; ctx.beginPath();
-    const L = st.res.settledNodes, r = s > 0.05 ? 2 : 1.2;
-    for (let i = 0; i < L.length; i++) { const n = L[i], x = sx(G.nx[n]), y = sy(G.ny[n]); if (x > -4 && x < W + 4 && y > -4 && y < H + 4) ctx.rect(x - r, y - r, 2 * r, 2 * r); }
-    ctx.fill();
-  }
-  if (st.path) {
-    wt();
-    ctx.globalAlpha = st.dragging ? 0.35 : 1;
+  if (AN.list && (AN.running || st.explored) && !st.dragging) drawExplored(s);
+  const pathP = AN.running ? AN.pathP : 1;
+  if (st.path && pathP > 0) {
     const px = Math.max(5, Math.min(12, 20 * s));
+    ctx.globalAlpha = st.dragging ? 0.35 : 1;
+    if (pathP < 1) ctx.setLineDash([st.plen * pathP, st.plen * 2]);
     ctx.lineWidth = (px + 4) / s; ctx.strokeStyle = pal.casing; ctx.stroke(st.path);
     ctx.lineWidth = px / s; ctx.strokeStyle = pal.route; ctx.stroke(st.path);
-    ctx.globalAlpha = 1;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
   }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawLabels();
   for (const k of ['A', 'B']) {
     const p = st[k]; if (!p) continue;
@@ -535,6 +590,48 @@ function draw() {
     ctx.fillText(k, x, y + 1);
   }
   drawScale();
+}
+// ---------- zone explorée : les tronçons dans l'ordre où la recherche les a examinés
+// Paquets de 1 500 tronçons gardés en Path2D (coordonnées du monde) : le dessin reste rapide pendant qu'on déplace la carte.
+const AN = { list: null, chunks: [], shown: 0, running: false, t0: 0, dur: 0, pathP: 1 };
+const CHUNK = 1500, PATH_MS = 900;
+function edgeTrace(p, st0) {
+  const e = G.arcOf[st0] >> 1, a = G.goff[e], b = G.goff[e + 1];
+  p.moveTo(G.gx[a], G.gy[a]); for (let q = a + 1; q < b; q++) p.lineTo(G.gx[q], G.gy[q]);
+}
+function drawExplored(s) {
+  const L = AN.list, n = AN.running ? AN.shown : L.length, full = Math.floor(n / CHUNK);
+  const px = Math.max(1.2, Math.min(3.5, 7 * s));
+  ctx.lineWidth = px / s; ctx.strokeStyle = pal.explored;
+  for (let c = 0; c < full; c++) {
+    if (!AN.chunks[c]) { const p = new Path2D(); for (let i = c * CHUNK; i < (c + 1) * CHUNK; i++) edgeTrace(p, L[i]); AN.chunks[c] = p; }
+    ctx.stroke(AN.chunks[c]);
+  }
+  if (n > full * CHUNK) { const p = new Path2D(); for (let i = full * CHUNK; i < n; i++) edgeTrace(p, L[i]); ctx.stroke(p); }
+  if (AN.running && n < L.length) {                 // le front : les derniers tronçons examinés, plus vifs
+    const p = new Path2D(), f = Math.max(250, Math.round(L.length * 0.025));
+    for (let i = Math.max(0, n - f); i < n; i++) edgeTrace(p, L[i]);
+    ctx.lineWidth = (px + 1.2) / s; ctx.strokeStyle = pal.front; ctx.stroke(p);
+  }
+}
+function startAnim() {
+  const r = st.res;
+  AN.chunks = [];
+  if (!r || !r.found) { AN.list = null; AN.running = false; cv.dataset.anim = 'done'; $('replay').hidden = true; return; }
+  AN.list = r.explored;
+  $('replay').hidden = false;
+  if (!st.anim || matchMedia('(prefers-reduced-motion: reduce)').matches) { AN.running = false; cv.dataset.anim = 'done'; dirty = true; return; }
+  // 25 000 tronçons par seconde : Dijkstra, qui en examine plus, met visiblement plus longtemps qu'A*
+  AN.running = true; AN.t0 = performance.now(); AN.dur = Math.min(7000, Math.max(1500, AN.list.length / 25));
+  AN.shown = 0; AN.pathP = 0; cv.dataset.anim = 'run'; dirty = true;
+}
+function stepAnim(now) {
+  if (!AN.running) return;
+  const el = now - AN.t0;
+  AN.shown = Math.min(AN.list.length, Math.floor(AN.list.length * el / AN.dur));
+  AN.pathP = el <= AN.dur ? 0 : Math.min(1, (el - AN.dur) / PATH_MS);
+  if (AN.pathP >= 1) { AN.running = false; cv.dataset.anim = 'done'; }
+  dirty = true;
 }
 function drawLabels() {
   const s = view.s, boxes = [];
@@ -565,7 +662,7 @@ function drawScale() {
   ctx.font = '600 12px "Libre Franklin",system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
   ctx.lineWidth = 3; ctx.strokeStyle = pal.halo; const t = fmtD(len); ctx.strokeText(t, x + 4, y - 4); ctx.fillStyle = pal.scale; ctx.fillText(t, x + 4, y - 4);
 }
-function frame() { requestAnimationFrame(frame); if (dirty) { try { draw(); } catch (e) { console.error(e); } } }
+function frame(now) { requestAnimationFrame(frame); stepAnim(now); if (dirty) { try { draw(); } catch (e) { console.error(e); } } }
 function resize() {
   const r = mapw.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1);
   W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); dirty = true;
@@ -633,7 +730,7 @@ $('swap').onclick = () => {
   const a = $('qa').value; $('qa').value = $('qb').value; $('qb').value = a;
   showPoint('A'); showPoint('B'); compute(); save();
 };
-$('clear').onclick = () => { st.A = st.B = st.res = st.path = null; $('qa').value = $('qb').value = ''; showPoint('A'); showPoint('B'); setNext('A'); renderResult(); dirty = true; save(); };
+$('clear').onclick = () => { st.A = st.B = st.res = st.path = null; $('qa').value = $('qb').value = ''; showPoint('A'); showPoint('B'); setNext('A'); renderResult(); startAnim(); dirty = true; save(); };
 const seg = (a, b, key, va, vb) => {
   const set = v => { st[key] = v; $(a).setAttribute('aria-pressed', v === va); $(b).setAttribute('aria-pressed', v === vb); };
   $(a).onclick = () => { set(va); compute(); save(); }; $(b).onclick = () => { set(vb); compute(); save(); };
@@ -641,6 +738,8 @@ const seg = (a, b, key, va, vb) => {
 };
 const setCrit = seg('ct', 'cd', 'crit', 'time', 'dist'), setAlgo = seg('aa', 'ad', 'algo', 'astar', 'dijkstra');
 $('ex').onchange = () => { st.explored = $('ex').checked; dirty = true; save(); };
+$('an').onchange = () => { st.anim = $('an').checked; if (!st.anim && AN.running) { AN.running = false; cv.dataset.anim = 'done'; dirty = true; } save(); };
+$('replay').onclick = () => { if (!st.res || !st.res.found) return; const keep = st.anim; st.anim = true; startAnim(); st.anim = keep; };
 let toastT;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 3200); }
 
@@ -649,21 +748,22 @@ let cmpT;
 function compute(refit) {
   clearTimeout(cmpT);
   st.other = null;
-  if (!st.A || !st.B) { st.res = st.path = null; renderResult(); dirty = true; return; }
+  if (!st.A || !st.B) { st.res = st.path = null; renderResult(); startAnim(); dirty = true; return; }
   const r = route(G, st.A, st.B, st.crit, st.algo);
   st.res = r; st.path = null;
   if (r.found) {
     const pts = [], path = new Path2D();
     for (const [e, a, b] of r.pieces) slicePiece(G, e, a, b, pts);
-    let bb = [Infinity, Infinity, -Infinity, -Infinity];
+    let bb = [Infinity, Infinity, -Infinity, -Infinity], plen = 0;
     for (let i = 0; i < pts.length; i += 2) {
-      if (i === 0) path.moveTo(pts[0], pts[1]); else path.lineTo(pts[i], pts[i + 1]);
+      if (i === 0) path.moveTo(pts[0], pts[1]); else { path.lineTo(pts[i], pts[i + 1]); plen += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]); }
       bb = [Math.min(bb[0], pts[i]), Math.min(bb[1], pts[i + 1]), Math.max(bb[2], pts[i]), Math.max(bb[3], pts[i + 1])];
     }
-    st.path = path; st.bb = bb;
+    st.path = path; st.bb = bb; st.plen = plen;
     if (refit) fitAll();
   }
   renderResult();
+  startAnim();
   dirty = true;
   cmpT = setTimeout(() => {
     if (!st.res || !st.res.found) return;
@@ -680,19 +780,19 @@ function renderResult() {
     return;
   }
   if (!r.found) {
-    $('rbig').textContent = 'Aucun trajet'; $('rsub').textContent = 'Les sens uniques ne permettent pas d\'aller de A à B à partir de ces routes. Déplace un point.';
+    $('rbig').textContent = 'Aucun trajet'; $('rsub').textContent = 'Les sens uniques et les interdictions ne permettent pas d\'aller de A à B à partir de ces routes. Déplace un point.';
     $('rstats').innerHTML = ''; $('rbars').innerHTML = ''; $('steps').innerHTML = ''; return;
   }
   const fast = st.crit === 'time';
   $('rbig').textContent = fast ? fmtT(r.time) : fmtD(r.len);
   $('rsub').textContent = (fast ? fmtD(r.len) : fmtT(r.time)) + ' · moyenne ' + Math.round(r.len / Math.max(1, r.time) * 3.6) + ' km/h';
   const name = st.algo === 'astar' ? 'A*' : 'Dijkstra';
-  $('rstats').innerHTML = '<div><b>' + name + '</b> : ' + nf.format(r.settled) + ' carrefours explorés sur ' + nf.format(G.N) + ', calculé en ' + Math.max(1, Math.round(r.ms)) + ' ms</div>';
+  $('rstats').innerHTML = '<div><b>' + name + '</b> : ' + nf.format(r.settled) + ' tronçons examinés, calculé en ' + Math.max(1, Math.round(r.ms)) + ' ms</div>';
   const o = st.other;
   if (o && o.found) {
     const rows = [[name, r.settled, st.algo === 'astar'], [st.algo === 'astar' ? 'Dijkstra' : 'A*', o.settled, st.algo !== 'astar']];
     const mx = Math.max(r.settled, o.settled);
-    $('rbars').innerHTML = '<div style="font-size:13px;color:var(--mute)">Carrefours explorés pour le même trajet (même résultat : ' + (Math.abs(o.cost - r.cost) < 1e-6 * Math.max(1, r.cost) ? 'oui' : 'non') + ')</div>' +
+    $('rbars').innerHTML = '<div style="font-size:13px;color:var(--mute)">Tronçons examinés pour le même trajet (même résultat : ' + (Math.abs(o.cost - r.cost) < 1e-6 * Math.max(1, r.cost) ? 'oui' : 'non') + ')</div>' +
       rows.map(([n, v, isA]) => '<div class="bar"><span>' + n + '</span><i class="' + (isA ? 't' : '') + '" style="width:' + (v / mx * 100).toFixed(1) + '%"></i><span>' + nf.format(v) + '</span></div>').join('');
   } else $('rbars').innerHTML = '';
   // feuille de route : tronçons consécutifs de même nom regroupés
@@ -784,7 +884,7 @@ function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify({
       A: st.A && [st.A.x, st.A.y], B: st.B && [st.B.x, st.B.y], qa: $('qa').value, qb: $('qb').value,
-      crit: st.crit, algo: st.algo, explored: st.explored, next: st.next
+      crit: st.crit, algo: st.algo, explored: st.explored, anim: st.anim, next: st.next
     }));
   } catch (e) { }
 }
@@ -796,6 +896,7 @@ function restore() {
     if (s.B) place('B', s.B[0], s.B[1], s.qb);
     setCrit(s.crit === 'dist' ? 'dist' : 'time'); setAlgo(s.algo === 'dijkstra' ? 'dijkstra' : 'astar');
     st.explored = !!s.explored; $('ex').checked = st.explored;
+    st.anim = s.anim !== false; $('an').checked = st.anim;
     setNext(s.next === 'A' ? 'A' : 'B');
   } else {
     const a = findPlace('Bruxelles') || G.places[0], b = findPlace('Louvain-la-Neuve') || findPlace('Wavre') || G.places[1];

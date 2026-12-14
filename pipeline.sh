@@ -22,14 +22,16 @@ if [ ! -s "$SRC" ]; then
   mv "$SRC.part" "$SRC"
 fi
 
-# On n'allège que si nécessaire : seul le tracé dessiné change, jamais les temps (voir CLAUDE.md)
-for S in 2 5 10; do
+# Tracé exact (0) d'abord ; on n'allège que si nécessaire : seul le tracé dessiné change, jamais les temps (voir CLAUDE.md)
+for S in 0 2 5 10; do
   python3 build_graph.py "$SRC" graph.json --simplify "$S" 2>&1 | tee build.log
   T=$(stat -c %s graph.json)
   echo "simplify=$S m -> $T octets"
   if [ "$T" -le "$MAX" ]; then break; fi
 done
 
-node test_core.js graph.json pairs.json "$PAIRES" 2>&1 | tee test_core.log
-python3 check_ref.py graph.json pairs.json 2>&1 | tee check_ref.log
+# les tests ne coupent pas la chaîne : verifier.py lit leurs journaux et décide
+node test_core.js graph.json pairs.json "$PAIRES" 2>&1 | tee test_core.log || true
+python3 check_ref.py graph.json pairs.json 2>&1 | tee check_ref.log || true
+python3 test_interdits.py 2>&1 | tee test_interdits.log || true
 python3 verifier.py --simplify "$S" --max "$MAX" --source "$SRC"

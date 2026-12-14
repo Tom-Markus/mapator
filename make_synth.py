@@ -4,7 +4,10 @@
   chaque frontière étant faite de plusieurs chemins comme dans OSM ;
 - des leurres : un nœud place=state avec ISO3166-2=BE-BRU et une relation boundary=statistical BE-BRU ;
 - une grille de routes de toutes classes, avec sens uniques, maxspeed, accès interdits, rond-point,
-  boucle, aire piétonne, et points intermédiaires légèrement décalés (pour la simplification).
+  boucle, aire piétonne, et points intermédiaires légèrement décalés (pour la simplification) ;
+- des barrières (potelets, barrières privées ou ouvertes) sur des points intermédiaires ;
+- des interdictions de tourner (via nœud et via chemin, no_ et only_, no_entry, demi-tour) et des leurres
+  (poids lourds seulement, exception pour les voitures, conditionnelle, via au milieu d'un chemin).
 Usage : python3 make_synth.py sortie.osm.pbf
 """
 import sys, random, os
@@ -60,8 +63,12 @@ def mids(a, b, k=3):
     res = []
     for q in range(1, k + 1):
         t = q / (k + 1)
+        r = random.random()
+        tags = ({'barrier': 'bollard'} if r < 0.004 else {'barrier': 'gate', 'access': 'private'} if r < 0.006 else
+                {'barrier': 'gate'} if r < 0.008 else {'barrier': 'bollard', 'motor_vehicle': 'yes'} if r < 0.009 else
+                {'barrier': 'kerb'} if r < 0.010 else None)
         res.append(node(la[0] + (lb[0] - la[0]) * t + random.uniform(-0.00003, 0.00003),
-                        la[1] + (lb[1] - la[1]) * t + random.uniform(-0.00003, 0.00003)))
+                        la[1] + (lb[1] - la[1]) * t + random.uniform(-0.00003, 0.00003), tags))
     return res
 
 places = [('Bruxelles - Brussel', 'Bruxelles', 4.352, 50.846, 'city', '1222637'),
@@ -93,6 +100,7 @@ w_vn = way(vbr_north, {})
 w_ws = way(wbr_south, {})
 w_decoy = way(decoy_ids + [decoy_ids[0]], {})
 
+hway, vway = {}, {}   # (ligne, colonne de début) -> id du chemin horizontal ; (colonne, ligne de début) -> vertical
 CLS = ['residential', 'tertiary', 'unclassified', 'secondary', 'residential', 'living_street', 'primary', 'residential']
 for j in range(len(LATS)):
     for i0 in range(0, len(LONS) - 1, 5):
@@ -110,7 +118,7 @@ for j in range(len(LATS)):
         elif r < 0.19: t['oneway'] = 'reversible'
         if random.random() < 0.3: t['maxspeed'] = random.choice(['30', '50', '70', 'BE-VLG:urban', 'BE:zone30', '90'])
         if j % 10 == 0: t['ref'] = f'N {j}'
-        way(refs, t)
+        hway[j, i0] = way(refs, t)
 for i in range(len(LONS)):
     for j0 in range(0, len(LATS) - 1, 4):
         j1 = min(j0 + 4, len(LATS) - 1)
@@ -125,7 +133,7 @@ for i in range(len(LONS)):
         if r < 0.12: t['oneway'] = 'yes'
         elif r < 0.15: t['motor_vehicle'] = 'no'
         elif r < 0.16: t['motor_vehicle'] = 'destination'
-        way(refs, t)
+        vway[i, j0] = way(refs, t)
 
 # autoroute en diagonale (deux chaussées), avec bretelles reliant la grille
 diag = [(i, int(i * 64 / 140)) for i in range(0, 141, 2)]
@@ -156,6 +164,31 @@ way(iso, {'highway': 'service'})
 for n in nodes: w.add_node(n)
 for x in ways: w.add_way(x)
 def member(t, r, role): return (t, r, role)
+# interdictions de tourner aux carrefours en croix (bouts de chemins horizontaux et verticaux)
+restr = []
+def rel_restr(tags, fr, to, via_n=None, via_w=()):
+    m = [member('w', f, 'from') for f in fr]
+    m += [member('n', via_n, 'via')] if via_n else [member('w', v, 'via') for v in via_w]
+    m += [member('w', t, 'to') for t in to]
+    restr.append((m, dict(tags, type='restriction')))
+crosses = [(i, j) for i in range(5, 136, 5) for j in range(4, 61, 4)]
+random.shuffle(crosses)
+for i, j in crosses[:220]:
+    W, E, S, N = hway[j, i - 5], hway[j, i], vway[i, j - 4], vway[i, j]
+    c = grid[i, j]
+    k = random.random()
+    if k < 0.25: rel_restr({'restriction': 'no_left_turn'}, [W], [N], c)
+    elif k < 0.40: rel_restr({'restriction': 'only_straight_on'}, [S], [N], c)
+    elif k < 0.50: rel_restr({'restriction': 'no_u_turn'}, [E], [E], c)
+    elif k < 0.58: rel_restr({'restriction': 'no_entry'}, [W, S], [E], c)
+    elif k < 0.64: rel_restr({'restriction': 'only_right_turn'}, [N], [W], c)
+    elif k < 0.80 and (i + 5, j) in grid and i + 5 <= 135:      # via chemin : W puis E jusqu'à la croix suivante, puis vers le nord
+        rel_restr({'restriction': 'no_left_turn'}, [W], [vway[i + 5, j]], via_w=[E])
+    elif k < 0.84: rel_restr({'restriction:hgv': 'no_left_turn'}, [W], [N], c)           # leurre : poids lourds
+    elif k < 0.88: rel_restr({'restriction': 'no_right_turn', 'except': 'motorcar;bicycle'}, [S], [E], c)
+    elif k < 0.92: rel_restr({'restriction:conditional': 'no_left_turn @ (Mo-Fr 07:00-09:00)'}, [E], [S], c)
+    elif k < 0.96: rel_restr({'restriction:motorcar': 'no_straight_on', 'restriction': 'no_left_turn'}, [W], [E], c)
+    else: rel_restr({'restriction': 'no_left_turn'}, [W], [N], grid[i - 2, j])           # invalide : via au milieu
 rels = [
     Relation(id=1, members=[member('w', w_bru, 'outer')],
              tags={'type': 'boundary', 'boundary': 'administrative', 'admin_level': '4', 'name': 'Région de Bruxelles-Capitale - Brussels Hoofdstedelijk Gewest', 'ISO3166-2': 'BE-BRU'}),
@@ -167,6 +200,7 @@ rels = [
     Relation(id=4, members=[member('w', w_decoy, 'outer')],
              tags={'type': 'boundary', 'boundary': 'statistical', 'name': 'Leurre', 'ISO3166-2': 'BE-BRU'}),
 ]
+rels += [Relation(id=100 + k, members=m, tags=t) for k, (m, t) in enumerate(restr)]
 for r in rels: w.add_relation(r)
 w.close()
 print(f'{len(nodes)} nœuds, {len(ways)} chemins, {len(rels)} relations -> {out}')

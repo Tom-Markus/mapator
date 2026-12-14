@@ -13,6 +13,7 @@ on:
       - verifier.py
       - test_core.js
       - check_ref.py
+      - test_interdits.py
       - index.html
       - .github/workflows/build-graph.yml
 permissions:
@@ -43,7 +44,7 @@ jobs:
           code=${PIPESTATUS[0]}
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "code de sortie : $code" >> journaux/pipeline.txt
-          for f in build.log test_core.log check_ref.log; do [ -f "$f" ] && cp "$f" "journaux/${f%.log}.txt"; done
+          for f in build.log test_core.log check_ref.log test_interdits.log; do [ -f "$f" ] && cp "$f" "journaux/${f%.log}.txt"; done
           exit 0
       - name: Pousser les résultats (même en cas d'échec, pour analyse)
         run: |

@@ -10,11 +10,12 @@ Une page (`index.html` + `graph.json` dans le même dossier) où l'on place n'im
 
 ## Fichiers
 
-- `index.html` : carte canvas + cœur (entre `/*CORE-START*/` et `/*CORE-END*/`) : `parseGraph`, `buildSnapGrid`, `snap`, `route` (A* ou Dijkstra), `slicePiece`.
-- `build_graph.py` : extrait OSM (.osm.pbf ou .osm) → `graph.json`. Options : `--bbox` (tests seulement), `--simplify M`.
-- `test_core.js` : A* contre Dijkstra (extrait le cœur de `index.html`), écrit `pairs.json`.
-- `check_ref.py` : Dijkstra de scipy sur les mêmes paires.
-- `pipeline.sh` : tout enchaîne (téléchargement, construction avec allègement automatique 2 → 5 → 10 m, tests, `verifier.py`).
+- `index.html` : carte canvas + cœur (entre `/*CORE-START*/` et `/*CORE-END*/`) : `parseGraph` (dont l'automate des interdictions de tourner), `buildSnapGrid`, `snap`, `route` (A* ou Dijkstra sur les arcs = tronçons orientés), `slicePiece` ; animation de la recherche (`startAnim`, `drawExplored`).
+- `build_graph.py` : extrait OSM (.osm.pbf ou .osm) → `graph.json`. Options : `--bbox` (tests seulement), `--simplify M` (0 = tracé exact). Lit aussi les barrières (nœuds `barrier=*`) et les relations `type=restriction`.
+- `test_core.js` : A* contre Dijkstra (extrait le cœur de `index.html`) sur des trajets au hasard + des trajets ciblés sur des interdictions ; vérifie qu'aucun trajet ne contient de motif interdit ; écrit `pairs.json`.
+- `check_ref.py` : Dijkstra de scipy sur les mêmes paires, avec sa propre gestion des interdits (comparaison des suffixes, sans automate).
+- `test_interdits.py` : quartier 3 × 3 fait main, réponses connues d'avance (sens des interdits, via chemin, potelet, leurre poids lourds).
+- `pipeline.sh` : tout enchaîne (téléchargement, construction en tracé exact puis allègement automatique 2 → 5 → 10 m si > 20 Mio, tests, `verifier.py`).
 - `verifier.py` : écrit `RAPPORT.md` et sort en erreur si un critère manque.
 - `make_synth.py`, `check_page.py` : fichier OSM synthétique et rendu de la page dans Chromium sans interface (Playwright).
 - `ci/build-graph.yml` : plan B GitHub Actions.
@@ -47,6 +48,14 @@ Une page (`index.html` + `graph.json` dans le même dossier) où l'on place n'im
 6. Si `graph.json` dépasse encore 20 Mio avec `--simplify 10` : passe à un encodage plus compact, en respectant les règles ci-dessous, en adaptant `parseGraph` (index.html), `check_ref.py` et au besoin `test_core.js`, puis relance tous les tests. Montre à Tom l'avant/après en Mo.
 7. Si possible, rends la page avec le vrai graphe : `pip install playwright && python3 -m playwright install chromium`, puis `python3 check_page.py <dossier avec index.html et graph.json> captures`. Si Chromium ne s'installe pas (réseau), dis-le simplement.
 8. Commit et push : `graph.json`, `RAPPORT.md`, `.gitignore` et tes changements de code. Message final à Tom : résumé de `RAPPORT.md`, taille de `graph.json`, hash du commit, et ce qu'il doit dire dans la conversation claude.ai pour la publication.
+
+## Interdictions de tourner et barrières (14 décembre 2026, après la première construction)
+
+- `graph.json` contient des enregistrements `["r", a0, a1, …]` : suite d'arcs interdite (n° d'arête = sens u→v, `~n°` = sens v→u). Un `only_` y est déjà converti en un motif par sortie non autorisée. Relations écartées : exception pour les voitures, conditionnelles (horaires), autres véhicules, via pas au bout du chemin, hors zone ; le détail est dans le journal.
+- Barrière infranchissable (potelet, bloc, chaîne… ou barrière avec `access=no/private`) : la route est coupée à ce nœud (un sommet distinct par tronçon). `gate`, `lift_gate`, `kerb`, péage… restent franchissables sauf tag d'accès contraire.
+- La composante gardée est la plus grande composante fortement connexe du graphe des états (arcs + états intermédiaires des interdits sur plusieurs tronçons), recalculée jusqu'à stabilité.
+- Demi-tour permis à tout carrefour sans surcoût (aucune pénalité de temps ajoutée : règle ci-dessous).
+- Preuve que le calcul des temps n'a pas bougé : sur le fichier synthétique, ancien et nouveau `build_graph.py` donnent classe, temps et longueur identiques pour les 13 549 tronçons communs ; seuls diffèrent les tronçons coupés par une barrière.
 
 ## Règles
 
