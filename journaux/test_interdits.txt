@@ -1,0 +1,14 @@
+[   0.0s] interdits écrits : 5 motifs (1 sur plusieurs tronçons), 2 barrières infranchissables sur les routes, simplify 0 m
+OK    1. ouest → nord à C interdit (tourne-à-gauche) : H01 → H11 → H11 → V11 : 65.7 s (direct 22.3 s)
+OK    1b. nord → ouest à C permis (sens inverse) : V11 → H01 : 22.3 s (direct 22.3 s)
+OK    2. sud → est à C interdit (only_straight_on) : V10 → H10 → V20 → H11 : 66.9 s (direct 22.3 s)
+OK    2b. sud → nord à C permis (tout droit) : V10 → V11 : 22.9 s (direct 22.9 s)
+OK    3. H00 → H10 → V20 interdit (via chemin) : H00 → H10 → H10 → H10 → V20 : 87.4 s (direct 44.0 s)
+OK    3b. H10 → V20 seul permis : H10 → V20 : 22.3 s (direct 22.3 s)
+OK    4. potelet : V21 coupée en 2 tronçons sans sommet commun
+OK    4b. potelet : contournement obligatoire : V21 → H11 → V11 → H12 → V21 : 70.9 s (direct 18.4 s)
+OK    5. leurre poids lourds sans effet pour une voiture : H11 → V10 : 22.3 s (direct 22.3 s)
+OK    6. barrière privée coupe H02, barrière ouverte laisse H12 entière
+OK    7. motifs : 1 (no_left_turn) + 3 (only_straight_on : ouest, est, demi-tour) + 1 (via chemin) = 5
+
+test des interdits : tout est bon

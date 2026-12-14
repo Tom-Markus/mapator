@@ -1,1 +1,3 @@
-600 trajets vérifiés contre scipy : 0 écarts
+graphe des états : 256477 états (33 intermédiaires), 619318 enchaînements autorisés, 1338 motifs interdits
+motifs interdits invalides : 0
+1000 trajets vérifiés contre scipy : 0 écarts
