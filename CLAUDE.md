@@ -55,6 +55,7 @@ Une page (`index.html` + `graph.json` dans le même dossier) où l'on place n'im
 - Barrière infranchissable (potelet, bloc, chaîne… ou barrière avec `access=no/private`) : la route est coupée à ce nœud (un sommet distinct par tronçon). `gate`, `lift_gate`, `kerb`, péage… restent franchissables sauf tag d'accès contraire.
 - La composante gardée est la plus grande composante fortement connexe du graphe des états (arcs + états intermédiaires des interdits sur plusieurs tronçons), recalculée jusqu'à stabilité.
 - Demi-tour permis à tout carrefour sans surcoût (aucune pénalité de temps ajoutée : règle ci-dessous).
+- Résultat réel (construit par GitHub Actions, 14 décembre 2026) : tous les critères OK, tracé exact (`--simplify 0`), `graph.json` de 12,3 Mio, 120 717 sommets, 148 732 arêtes, 854 413 points ; 1 338 motifs interdits (dont 32 sur plusieurs tronçons) issus de 1 252 relations ; 1 571 barrières infranchissables (aucune sur autoroute, voie express, route principale ou secondaire). Revérifié dans la session : 0 écart sur 300 + 200 trajets ciblés, 0 écart contre scipy sur 1 000, 0 violation ; sur les 1 338 trajets « juste avant / juste après » un interdit, 1 148 sont rallongés et aucun n'est raccourci.
 - Preuve que le calcul des temps n'a pas bougé : sur le fichier synthétique, ancien et nouveau `build_graph.py` donnent classe, temps et longueur identiques pour les 13 549 tronçons communs ; seuls diffèrent les tronçons coupés par une barrière.
 
 ## Règles
